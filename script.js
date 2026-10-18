@@ -1,253 +1,530 @@
-// script.js - Fixed Clickable Navigation
-document.addEventListener("DOMContentLoaded", function () {
-    // ========== FIXED: SMOOTH SCROLLING FOR ALL NAVIGATION LINKS ==========
-    // Select all navigation links that point to sections
-    const allNavLinks = document.querySelectorAll('.nav__bar a, .btn__box a');
+const APPS_SCRIPT_URL = document.getElementById("contactForm")?.action;
 
-    allNavLinks.forEach(link => {
-        link.addEventListener('click', function (e) {
-            const href = this.getAttribute('href');
+document.addEventListener("DOMContentLoaded", () => {
+    document.body.classList.add("js-enabled");
 
-            // Check if it's an internal section link (starts with #)
-            if (href && href.startsWith('#')) {
-                e.preventDefault();
-                const targetId = href.substring(1);
-                const targetElement = document.getElementById(targetId);
+    const customCursor = document.getElementById("customCursor");
+    const cursorTrail = document.getElementById("cursorTrail");
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (customCursor && finePointer.matches) {
+        document.body.classList.add("custom-cursor-enabled");
+        const trailDots = [];
+        let lastTrailTime = 0;
 
-                if (targetElement) {
-                    // Smooth scroll to target with offset for header
-                    const offset = 80;
-                    const elementPosition = targetElement.getBoundingClientRect().top;
-                    const offsetPosition = elementPosition + window.pageYOffset - offset;
-
-                    window.scrollTo({
-                        top: offsetPosition,
-                        behavior: 'smooth'
-                    });
-
-                    // Update URL without jumping
-                    history.pushState(null, null, href);
-                }
-            }
-            // External links (like GitHub) will work normally
-        });
-    });
-
-    // ========== SECTION APPEARANCE ANIMATION ==========
-    const sections = document.querySelectorAll('.fade-section');
-
-    const sectionObserver = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('visible');
-                if (entry.target.id === 'skills') {
-                    animateSkillBars();
-                }
-            }
-        });
-    }, {
-        threshold: 0.2
-    });
-
-    sections.forEach(section => {
-        sectionObserver.observe(section);
-    });
-
-    // Initial check for visible sections
-    setTimeout(() => {
-        sections.forEach(section => {
-            const rect = section.getBoundingClientRect();
-            if (rect.top < window.innerHeight - 100 && rect.bottom > 0) {
-                section.classList.add('visible');
-                if (section.id === 'skills') {
-                    animateSkillBars();
-                }
-            }
-        });
-    }, 200);
-
-    // ========== SKILL BAR ANIMATION ==========
-    let skillsAnimated = false;
-
-    function animateSkillBars() {
-        if (skillsAnimated) return;
-
-        const skillBars = document.querySelectorAll(".skill-per");
-
-        skillBars.forEach(bar => {
-            const percentage = parseInt(bar.getAttribute("data-percent"));
-            const tooltip = bar.querySelector(".tooltip");
-            const percentageSpan = bar.closest(".skill-box")?.querySelector(".skill-percentage");
-
-            bar.style.width = percentage + "%";
-
-            let count = 0;
-            const duration = 1500;
-            const intervalTime = 20;
-            const steps = duration / intervalTime;
-            const increment = percentage / steps;
-
-            const updateTooltip = setInterval(() => {
-                if (count >= percentage) {
-                    clearInterval(updateTooltip);
-                    if (tooltip) tooltip.textContent = percentage + "%";
-                    if (percentageSpan) percentageSpan.textContent = percentage + "%";
-                } else {
-                    count = Math.min(count + increment, percentage);
-                    const displayCount = Math.floor(count);
-                    if (tooltip) tooltip.textContent = displayCount + "%";
-                    if (percentageSpan) percentageSpan.textContent = displayCount + "%";
-                }
-            }, intervalTime);
-        });
-
-        skillsAnimated = true;
-    }
-
-    // ========== TYPING EFFECT ==========
-    const typingSpan = document.querySelector(".typing-span");
-    if (typingSpan) {
-        const words = ["Frontend Web Developer", "Web Designer", "UI/UX Enthusiast", "Problem Solver"];
-        let wordIndex = 0;
-        let charIndex = 0;
-        let isDeleting = false;
-
-        function typeEffect() {
-            const currentWord = words[wordIndex];
-            if (isDeleting) {
-                typingSpan.textContent = currentWord.substring(0, charIndex - 1);
-                charIndex--;
-            } else {
-                typingSpan.textContent = currentWord.substring(0, charIndex + 1);
-                charIndex++;
-            }
-
-            if (!isDeleting && charIndex === currentWord.length) {
-                isDeleting = true;
-                setTimeout(typeEffect, 2000);
+        document.addEventListener("pointermove", (event) => {
+            if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+            if (event.target instanceof Element
+                && event.target.closest('input, textarea, select, [contenteditable="true"]')) {
+                customCursor.classList.remove("is-visible");
                 return;
             }
+            customCursor.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(-50%, -50%)`;
+            customCursor.classList.add("is-visible");
 
-            if (isDeleting && charIndex === 0) {
-                isDeleting = false;
-                wordIndex = (wordIndex + 1) % words.length;
-                setTimeout(typeEffect, 500);
-                return;
-            }
+            const now = performance.now();
+            if (!cursorTrail || reducedMotion.matches || now - lastTrailTime < 24) return;
+            lastTrailTime = now;
 
-            const speed = isDeleting ? 50 : 100;
-            setTimeout(typeEffect, speed);
-        }
+            const dot = document.createElement("span");
+            dot.className = "cursor-trail-dot";
+            dot.style.left = `${event.clientX}px`;
+            dot.style.top = `${event.clientY}px`;
+            cursorTrail.append(dot);
+            trailDots.push(dot);
+            dot.addEventListener("animationend", () => {
+                dot.remove();
+                const dotIndex = trailDots.indexOf(dot);
+                if (dotIndex !== -1) trailDots.splice(dotIndex, 1);
+            }, { once: true });
 
-        setTimeout(typeEffect, 1000);
+            if (trailDots.length > 16) trailDots.shift().remove();
+        });
+        document.addEventListener("pointerleave", () => customCursor.classList.remove("is-visible"));
+        window.addEventListener("blur", () => customCursor.classList.remove("is-visible"));
     }
 
-    // ========== CONTACT FORM ==========
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyvZtyPtwu8gibwPwlqam4KiYx8OUB3sLcBxF_WQmic7XJqwst0wqS4MYtI2UcjHm4Q5Q/exec";
-    const contactForm = document.getElementById("contactForm");
+    const menuToggle = document.querySelector(".menu-toggle");
+    const navigation = document.getElementById("primary-navigation");
 
-    if (contactForm) {
-        contactForm.addEventListener("submit", async function (e) {
-            e.preventDefault();
+    function closeMenu({ restoreFocus = false } = {}) {
+        if (!menuToggle || !navigation) return;
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.setAttribute("aria-label", "Open navigation menu");
+        navigation.classList.remove("is-open");
+        if (restoreFocus) menuToggle.focus();
+    }
 
-            document.getElementById("formMessage").innerHTML = "";
-            document.getElementById("nameError").innerHTML = "";
-            document.getElementById("emailError").innerHTML = "";
-            document.getElementById("messageError").innerHTML = "";
+    if (menuToggle && navigation) {
+        menuToggle.addEventListener("click", () => {
+            const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
+            menuToggle.setAttribute("aria-expanded", String(!isOpen));
+            menuToggle.setAttribute("aria-label", isOpen ? "Open navigation menu" : "Close navigation menu");
+            navigation.classList.toggle("is-open", !isOpen);
+        });
 
-            const name = document.getElementById("name").value.trim();
-            const email = document.getElementById("email").value.trim();
-            const message = document.getElementById("message").value.trim();
+        navigation.querySelectorAll('a[href^="#"]').forEach((link) => {
+            link.addEventListener("click", (event) => {
+                const target = document.getElementById(link.getAttribute("href").slice(1));
+                if (!target) return;
 
-            let isValid = true;
-            if (!name) {
-                document.getElementById("nameError").innerHTML = "Name is required";
-                isValid = false;
-            }
-            if (!email) {
-                document.getElementById("emailError").innerHTML = "Email is required";
-                isValid = false;
-            } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                document.getElementById("emailError").innerHTML = "Valid email required";
-                isValid = false;
-            }
-            if (!message) {
-                document.getElementById("messageError").innerHTML = "Message is required";
-                isValid = false;
-            }
-
-            if (!isValid) return;
-
-            const submitBtn = document.getElementById("submitBtn");
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = "Sending... <i class='fas fa-spinner fa-pulse'></i>";
-            document.getElementById("formMessage").innerHTML = '<div class="success-message">Sending your message...</div>';
-
-            try {
-                const formData = new URLSearchParams();
-                formData.append("name", name);
-                formData.append("email", email);
-                formData.append("message", message);
-
-                const response = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: formData
+                event.preventDefault();
+                closeMenu();
+                target.setAttribute("tabindex", "-1");
+                target.focus({ preventScroll: true });
+                history.pushState(null, "", link.getAttribute("href"));
+                const headerHeight = document.querySelector(".site-header").getBoundingClientRect().height;
+                const top = target.getBoundingClientRect().top + window.scrollY - headerHeight - 12;
+                window.scrollTo({
+                    top: Math.max(0, top),
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
                 });
+            });
+        });
 
-                const result = await response.text();
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") closeMenu({ restoreFocus: true });
+        });
 
-                if (result === "Success") {
-                    document.getElementById("formMessage").innerHTML = '<div class="success-message">✓ Message sent successfully! Thank you.</div>';
-                    contactForm.reset();
-                    setTimeout(() => {
-                        document.getElementById("formMessage").innerHTML = "";
-                    }, 5000);
-                } else {
-                    throw new Error("Server error");
-                }
-            } catch (error) {
-                console.error("Error:", error);
-                document.getElementById("formMessage").innerHTML = '<div class="error-message-display">❌ Failed to send. Please try again later.</div>';
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = "Send Message <i class='fas fa-paper-plane'></i>";
+        document.addEventListener("click", (event) => {
+            if (navigation.classList.contains("is-open")
+                && !navigation.contains(event.target)
+                && !menuToggle.contains(event.target)) {
+                closeMenu();
             }
         });
     }
 
-    // Re-animate skills if needed
-    const skillsSection = document.getElementById("skills");
-    if (skillsSection) {
-        const reanimateObserver = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting && !skillsAnimated) {
-                    animateSkillBars();
+    const revealItems = document.querySelectorAll(".reveal");
+    if ("IntersectionObserver" in window) {
+        const revealObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add("is-visible");
+                    observer.unobserve(entry.target);
                 }
             });
-        }, { threshold: 0.5 });
-        reanimateObserver.observe(skillsSection);
+        }, { threshold: 0.12 });
+        revealItems.forEach((item) => revealObserver.observe(item));
+    } else {
+        revealItems.forEach((item) => item.classList.add("is-visible"));
     }
 
-    // Active link highlighting on scroll
-    const sections2 = document.querySelectorAll('section[id]');
-    window.addEventListener('scroll', function () {
-        let current = '';
-        const scrollPosition = window.scrollY + 100;
+    const sections = Array.from(document.querySelectorAll("main section[id]"));
+    const navLinks = document.querySelectorAll('.primary-navigation a[href^="#"]');
+    const siteHeader = document.querySelector(".site-header");
+    let previousScrollY = window.scrollY;
+    let activeUpdatePending = false;
+    siteHeader?.classList.toggle("is-nav-hidden", previousScrollY > 48);
 
-        sections2.forEach(section => {
-            const sectionTop = section.offsetTop;
-            const sectionHeight = section.clientHeight;
-            if (scrollPosition >= sectionTop && scrollPosition < sectionTop + sectionHeight) {
-                current = section.getAttribute('id');
-            }
+    function updateActiveNavigation() {
+        const currentScrollY = window.scrollY;
+        if (currentScrollY <= 48) siteHeader?.classList.remove("is-nav-hidden");
+        else if (currentScrollY > previousScrollY + 3) siteHeader?.classList.add("is-nav-hidden");
+        else if (currentScrollY < previousScrollY - 3) siteHeader?.classList.remove("is-nav-hidden");
+        previousScrollY = currentScrollY;
+
+        const headerHeight = siteHeader?.getBoundingClientRect().height || 0;
+        const marker = window.scrollY + headerHeight + 120;
+        let currentId = sections[0]?.id || "";
+        sections.forEach((section) => {
+            if (section.offsetTop <= marker) currentId = section.id;
         });
 
-        document.querySelectorAll('.nav__bar a').forEach(link => {
-            link.classList.remove('active');
-            const href = link.getAttribute('href');
-            if (href === `#${current}`) {
-                link.classList.add('active');
+        navLinks.forEach((link) => {
+            const isCurrent = link.getAttribute("href") === `#${currentId}`;
+            link.classList.toggle("active", isCurrent);
+            if (isCurrent) link.setAttribute("aria-current", "location");
+            else link.removeAttribute("aria-current");
+        });
+        activeUpdatePending = false;
+    }
+
+    window.addEventListener("scroll", () => {
+        if (activeUpdatePending) return;
+        activeUpdatePending = true;
+        window.requestAnimationFrame(updateActiveNavigation);
+    }, { passive: true });
+    updateActiveNavigation();
+
+    const year = document.getElementById("currentYear");
+    if (year) year.textContent = String(new Date().getFullYear());
+
+    const githubCalendar = document.getElementById("githubCalendar");
+    const githubStatus = document.getElementById("githubDataStatus");
+    if (githubCalendar && githubStatus) {
+        const contributionUrl = "https://github-contributions-api.jogruber.de/v4/David-Kimath1?y=last";
+        const contributionTotal = document.getElementById("githubContributions");
+        const longestStreak = document.getElementById("githubLongestStreak");
+        const monthLabels = document.getElementById("githubMonths");
+
+        function getLongestStreak(days) {
+            let longest = 0;
+            let current = 0;
+            days.forEach((day) => {
+                current = day.count > 0 ? current + 1 : 0;
+                longest = Math.max(longest, current);
+            });
+            return longest;
+        }
+
+        function renderContributionCalendar(days) {
+            const months = new Set();
+            const calendar = document.createDocumentFragment();
+            const monthFragment = document.createDocumentFragment();
+            const numberFormat = new Intl.NumberFormat();
+            const dateFormat = new Intl.DateTimeFormat(undefined, {
+                year: "numeric",
+                month: "long",
+                day: "numeric"
+            });
+
+            days.forEach((day, index) => {
+                const date = new Date(`${day.date}T00:00:00`);
+                const cell = document.createElement("span");
+                const level = Number.isInteger(day.level) ? Math.min(4, Math.max(0, day.level)) : 0;
+                cell.className = "github-day";
+                cell.dataset.level = String(level);
+                cell.title = `${numberFormat.format(day.count)} contribution${day.count === 1 ? "" : "s"} on ${dateFormat.format(date)}`;
+                calendar.append(cell);
+
+                const monthKey = day.date.slice(0, 7);
+                const weekIndex = Math.floor(index / 7);
+                if (!months.has(monthKey)) {
+                    months.add(monthKey);
+                    const month = document.createElement("span");
+                    month.textContent = new Intl.DateTimeFormat(undefined, { month: "short" }).format(date);
+                    month.style.left = `${(weekIndex / 53) * 100}%`;
+                    monthFragment.append(month);
+                }
+            });
+
+            githubCalendar.replaceChildren(calendar);
+            monthLabels?.replaceChildren(monthFragment);
+            githubCalendar.setAttribute(
+                "aria-label",
+                `${numberFormat.format(days.reduce((sum, day) => sum + day.count, 0))} GitHub contributions over the last year`
+            );
+        }
+
+        fetch(contributionUrl, { cache: "no-store", headers: { Accept: "application/json" } })
+            .then((response) => {
+                if (!response.ok) throw new Error(`GitHub activity service returned ${response.status}`);
+                return response.json();
+            })
+            .then((data) => {
+                if (!Array.isArray(data.contributions) || data.contributions.length === 0
+                    || !data.contributions.every((day) => typeof day.date === "string"
+                        && Number.isFinite(day.count) && day.count >= 0)) {
+                    throw new Error("GitHub activity service returned an invalid contribution calendar");
+                }
+
+                const days = data.contributions;
+                const total = days.reduce((sum, day) => sum + day.count, 0);
+                renderContributionCalendar(days);
+                contributionTotal.textContent = new Intl.NumberFormat().format(total);
+                longestStreak.textContent = String(getLongestStreak(days));
+                githubStatus.textContent = "Loaded from public GitHub contribution data; recent activity may take time to appear.";
+            })
+            .catch((error) => {
+                console.error("Unable to load GitHub contribution data:", error);
+                githubStatus.classList.add("is-error");
+                githubStatus.textContent = "GitHub activity could not be loaded. Visit the profile to check the latest activity.";
+                githubCalendar.setAttribute("aria-label", "GitHub contribution activity could not be loaded");
+            });
+    }
+
+    const contactForm = document.getElementById("contactForm");
+    if (contactForm) {
+        const nameInput = document.getElementById("name");
+        const emailInput = document.getElementById("email");
+        const messageInput = document.getElementById("message");
+        const submitButton = document.getElementById("submitBtn");
+        const submitLabel = submitButton.querySelector("span");
+        const formMessage = document.getElementById("formMessage");
+        let isSubmitting = false;
+
+        const fields = [
+            { input: nameInput, error: document.getElementById("nameError"), label: "Name" },
+            { input: emailInput, error: document.getElementById("emailError"), label: "Email address" },
+            { input: messageInput, error: document.getElementById("messageError"), label: "Message" }
+        ];
+
+        function clearFieldError(field) {
+            field.error.textContent = "";
+            field.input.removeAttribute("aria-invalid");
+        }
+
+        function setFieldError(field, message) {
+            field.error.textContent = message;
+            field.input.setAttribute("aria-invalid", "true");
+        }
+
+        function validateForm() {
+            let firstInvalidField = null;
+            fields.forEach(clearFieldError);
+            formMessage.textContent = "";
+            formMessage.removeAttribute("data-state");
+
+            const name = nameInput.value.trim();
+            const email = emailInput.value.trim();
+            const message = messageInput.value.trim();
+
+            if (!name) setFieldError(fields[0], "Please enter your name.");
+            else if (name.length > 100) setFieldError(fields[0], "Please keep your name under 100 characters.");
+
+            if (!email) setFieldError(fields[1], "Please enter your email address.");
+            else if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                setFieldError(fields[1], "Please enter a valid email address.");
+            }
+
+            if (!message) setFieldError(fields[2], "Please enter a message.");
+            else if (message.length > 5000) setFieldError(fields[2], "Please keep your message under 5,000 characters.");
+
+            firstInvalidField = fields.find((field) => field.input.hasAttribute("aria-invalid"));
+            if (firstInvalidField) {
+                firstInvalidField.input.focus();
+                return null;
+            }
+            return { name, email, message };
+        }
+
+        fields.forEach((field) => {
+            field.input.addEventListener("input", () => {
+                if (field.input.hasAttribute("aria-invalid")) clearFieldError(field);
+            });
+        });
+
+        contactForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (isSubmitting) return;
+
+            const values = validateForm();
+            if (!values) return;
+
+            isSubmitting = true;
+            submitButton.disabled = true;
+            submitButton.setAttribute("aria-busy", "true");
+            submitLabel.textContent = "Sending…";
+            formMessage.textContent = "Sending your message…";
+            formMessage.dataset.state = "loading";
+
+            const payload = new URLSearchParams();
+            payload.set("action", "saveMessage");
+            payload.set("status", "pending");
+            payload.set("timestamp", new Date().toISOString());
+            payload.set("name", values.name);
+            payload.set("email", values.email);
+            payload.set("message", values.message);
+
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: "POST",
+                    body: payload
+                });
+                const result = (await response.text()).trim();
+                if (!response.ok || result !== "Success") {
+                    throw new Error("The contact service did not confirm the submission.");
+                }
+
+                formMessage.textContent = "Your message was sent. Thank you for getting in touch.";
+                formMessage.dataset.state = "success";
+                contactForm.reset();
+            } catch (error) {
+                console.error("[Contact form] Message submission failed.", error);
+                formMessage.textContent = "I couldn't send your message just now. Please email me directly using the link above.";
+                formMessage.dataset.state = "error";
+            } finally {
+                isSubmitting = false;
+                submitButton.disabled = false;
+                submitButton.removeAttribute("aria-busy");
+                submitLabel.textContent = "Send message";
             }
         });
-    });
+    }
+
+    initializeVisitorAnalytics();
 });
+
+function initializeVisitorAnalytics() {
+    const sessionTimeout = 30 * 60 * 1000;
+    const sessionKey = `portfolio_visitor_tracked_${window.location.hostname}`;
+    const uniqueVisitorKey = "portfolio_unique_tracked";
+    let fallbackVisitorId = "";
+    let trackedSections = new Set();
+
+    function getDeviceType() {
+        const userAgent = navigator.userAgent;
+        if (/(tablet|ipad|playbook|silk)|(android(?!.*mobile))/i.test(userAgent)) return "tablet";
+        if (/Mobile|Android|iP(hone|od)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent)) return "mobile";
+        return "desktop";
+    }
+
+    function getBrowserName() {
+        const userAgent = navigator.userAgent;
+        if (userAgent.includes("Edg")) return "Edge";
+        if (userAgent.includes("OPR") || userAgent.includes("Opera")) return "Opera";
+        if (userAgent.includes("Firefox")) return "Firefox";
+        if (userAgent.includes("Chrome")) return "Chrome";
+        if (userAgent.includes("Safari")) return "Safari";
+        return "Other";
+    }
+
+    function newVisitorId() {
+        return `vis_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+    }
+
+    function getVisitorId() {
+        try {
+            let visitorId = localStorage.getItem("portfolio_visitor_id");
+            if (!visitorId) {
+                visitorId = newVisitorId();
+                localStorage.setItem("portfolio_visitor_id", visitorId);
+            }
+            return visitorId;
+        } catch (error) {
+            if (!fallbackVisitorId) fallbackVisitorId = newVisitorId();
+            console.warn("[Analytics] Browser storage is unavailable; using a temporary visitor ID.", error);
+            return fallbackVisitorId;
+        }
+    }
+
+    function shouldTrackVisit() {
+        try {
+            const now = Date.now();
+            const lastTracked = Number(localStorage.getItem(sessionKey));
+            if (!lastTracked || now - lastTracked > sessionTimeout) {
+                localStorage.setItem(sessionKey, String(now));
+                return true;
+            }
+            return false;
+        } catch (error) {
+            console.warn("[Analytics] Could not read visit-session storage.", error);
+            return true;
+        }
+    }
+
+    function safeReferrer() {
+        if (!document.referrer) return "direct";
+        try {
+            return new URL(document.referrer).origin;
+        } catch (error) {
+            console.warn("[Analytics] Referrer could not be reduced to an origin.", error);
+            return "other";
+        }
+    }
+
+    function sendAnalytics(data) {
+        const body = JSON.stringify(data);
+        try {
+            if (navigator.sendBeacon && navigator.sendBeacon(APPS_SCRIPT_URL, body)) return;
+        } catch (error) {
+            console.warn("[Analytics] Beacon delivery failed; trying fetch.", error);
+        }
+
+        fetch(APPS_SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            body,
+            keepalive: true
+        }).catch((error) => {
+            console.warn("[Analytics] Event delivery failed.", error);
+        });
+    }
+
+    function trackPageView() {
+        const isNewSession = shouldTrackVisit();
+        sendAnalytics({
+            action: "trackPageView",
+            visitorId: getVisitorId(),
+            page: window.location.pathname + window.location.hash,
+            pageTitle: document.title,
+            referrer: safeReferrer(),
+            deviceType: getDeviceType(),
+            browser: getBrowserName(),
+            language: navigator.language,
+            timestamp: new Date().toISOString(),
+            isNewSession
+        });
+    }
+
+    function trackUniqueVisitor() {
+        try {
+            if (localStorage.getItem(uniqueVisitorKey)) return;
+            localStorage.setItem(uniqueVisitorKey, "true");
+        } catch (error) {
+            console.warn("[Analytics] Could not persist unique-visitor state.", error);
+        }
+
+        sendAnalytics({
+            action: "trackUniqueVisitor",
+            visitorId: getVisitorId(),
+            deviceType: getDeviceType(),
+            browser: getBrowserName(),
+            language: navigator.language,
+            timestamp: new Date().toISOString(),
+            landingPage: window.location.pathname
+        });
+    }
+
+    function trackTimeSpent() {
+        const timeSpent = Math.round((Date.now() - pageEnterTime) / 1000);
+        if (timeSpent < 3 || timeSpentSent) return;
+        timeSpentSent = true;
+        sendAnalytics({
+            action: "trackTimeSpent",
+            visitorId: getVisitorId(),
+            page: window.location.pathname,
+            timeSpentSeconds: timeSpent,
+            timestamp: new Date().toISOString()
+        });
+    }
+
+    function setupOutboundLinkTracking() {
+        document.querySelectorAll('a[href^="http"]').forEach((link) => {
+            if (link.hostname && link.hostname !== window.location.hostname) {
+                link.addEventListener("click", () => {
+                    sendAnalytics({
+                        action: "trackOutbound",
+                        visitorId: getVisitorId(),
+                        url: link.href,
+                        page: window.location.pathname
+                    });
+                });
+            }
+        });
+    }
+
+    function setupScrollTracking() {
+        if (!("IntersectionObserver" in window)) return;
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                const sectionId = entry.target.id;
+                if (!entry.isIntersecting || !sectionId || trackedSections.has(sectionId)) return;
+                trackedSections.add(sectionId);
+                sendAnalytics({
+                    action: "trackSectionView",
+                    visitorId: getVisitorId(),
+                    section: sectionId,
+                    page: window.location.pathname
+                });
+            });
+        }, { threshold: 0.3 });
+
+        document.querySelectorAll("main section[id]").forEach((section) => observer.observe(section));
+    }
+
+    const pageEnterTime = Date.now();
+    let timeSpentSent = false;
+    trackPageView();
+    trackUniqueVisitor();
+    setupOutboundLinkTracking();
+    setupScrollTracking();
+    window.addEventListener("beforeunload", trackTimeSpent);
+    window.addEventListener("pagehide", trackTimeSpent);
+
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register("./sw.js")
+            .catch((error) => console.error("Unable to register the portfolio service worker:", error));
+    }
+}
