@@ -239,10 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const nameInput = document.getElementById("name");
         const emailInput = document.getElementById("email");
         const messageInput = document.getElementById("message");
-        const submitButton = document.getElementById("submitBtn");
-        const submitLabel = submitButton.querySelector("span");
         const formMessage = document.getElementById("formMessage");
-        let isSubmitting = false;
 
         const fields = [
             { input: nameInput, error: document.getElementById("nameError"), label: "Name" },
@@ -295,51 +292,18 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
 
-        contactForm.addEventListener("submit", async (event) => {
+        contactForm.addEventListener("submit", (event) => {
             event.preventDefault();
-            if (isSubmitting) return;
 
             const values = validateForm();
             if (!values) return;
 
-            isSubmitting = true;
-            submitButton.disabled = true;
-            submitButton.setAttribute("aria-busy", "true");
-            submitLabel.textContent = "Sending…";
-            formMessage.textContent = "Sending your message…";
-            formMessage.dataset.state = "loading";
+            const subject = `Portfolio message from ${values.name}`;
+            const body = `Name: ${values.name}\nEmail: ${values.email}\n\n${values.message}`;
+            const mailtoUrl = `mailto:mubichidavidkimathi@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
-            const payload = new URLSearchParams();
-            payload.set("action", "saveMessage");
-            payload.set("status", "pending");
-            payload.set("timestamp", new Date().toISOString());
-            payload.set("name", values.name);
-            payload.set("email", values.email);
-            payload.set("message", values.message);
-
-            try {
-                const response = await fetch(APPS_SCRIPT_URL, {
-                    method: "POST",
-                    body: payload
-                });
-                const result = (await response.text()).trim();
-                if (!response.ok || result !== "Success") {
-                    throw new Error("The contact service did not confirm the submission.");
-                }
-
-                formMessage.textContent = "Your message was sent. Thank you for getting in touch.";
-                formMessage.dataset.state = "success";
-                contactForm.reset();
-            } catch (error) {
-                console.error("[Contact form] Message submission failed.", error);
-                formMessage.textContent = "I couldn't send your message just now. Please email me directly using the link above.";
-                formMessage.dataset.state = "error";
-            } finally {
-                isSubmitting = false;
-                submitButton.disabled = false;
-                submitButton.removeAttribute("aria-busy");
-                submitLabel.textContent = "Send message";
-            }
+            formMessage.textContent = "Your email app should open with this message addressed to mubichidavidkimathi@gmail.com. Review it and press Send to deliver.";
+            window.location.href = mailtoUrl;
         });
     }
 
