@@ -1,4 +1,4 @@
-const APPS_SCRIPT_URL = document.getElementById("contactForm")?.action;
+const APPS_SCRIPT_URL = document.getElementById("contactForm")?.getAttribute("action");
 
 document.addEventListener("DOMContentLoaded", () => {
     document.body.classList.add("js-enabled");
