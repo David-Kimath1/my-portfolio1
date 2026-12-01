@@ -292,18 +292,42 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
 
+        const submitButton = document.getElementById("submitBtn");
+        const submitButtonLabel = submitButton?.querySelector("span");
+
+        function setSubmitting(isSubmitting) {
+            if (!submitButton) return;
+            submitButton.disabled = isSubmitting;
+            if (submitButtonLabel) submitButtonLabel.textContent = isSubmitting ? "Sending…" : "Send message";
+        }
+
         contactForm.addEventListener("submit", (event) => {
             event.preventDefault();
 
             const values = validateForm();
             if (!values) return;
 
-            const subject = `Portfolio message from ${values.name}`;
-            const body = `Name: ${values.name}\nEmail: ${values.email}\n\n${values.message}`;
-            const mailtoUrl = `mailto:mubichidavidkimathi@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+            const payload = new URLSearchParams(new FormData(contactForm));
+            payload.set("timestamp", new Date().toISOString());
 
-            formMessage.textContent = "Your email app should open with this message addressed to mubichidavidkimathi@gmail.com. Review it and press Send to deliver.";
-            window.location.href = mailtoUrl;
+            formMessage.textContent = "";
+            formMessage.removeAttribute("data-state");
+            setSubmitting(true);
+
+            fetch(contactForm.action, { method: "POST", body: payload })
+                .then((response) => response.text())
+                .then((result) => {
+                    if (result.trim() !== "Success") throw new Error(`Unexpected response: ${result}`);
+                    formMessage.textContent = "Message sent — thanks for reaching out. I'll reply by email soon.";
+                    formMessage.setAttribute("data-state", "success");
+                    contactForm.reset();
+                })
+                .catch((error) => {
+                    console.error("Contact form submission failed:", error);
+                    formMessage.textContent = "Couldn't send that automatically. Please email me directly instead.";
+                    formMessage.setAttribute("data-state", "error");
+                })
+                .finally(() => setSubmitting(false));
         });
     }
 
