@@ -26,9 +26,13 @@ The PWA service worker is available on localhost and on the deployed HTTPS site.
 
 ## Contact form integration
 
-The form posts URL-encoded fields (`action=saveMessage`, `status`, `timestamp`, `name`, `email`, and `message`) to the unified Google Apps Script endpoint already used by the portfolio. The client only reports success when the endpoint responds with `Success`. If it cannot confirm delivery, visitors are prompted to contact David by email instead.
+The contact form posts to the same-origin Vercel Function at `/api/contact`. The function forwards validated fields to the existing Google Apps Script web app, allowing the browser to receive an explicit JSON result without `no-cors`. Visitor analytics continue to post directly to the existing Apps Script URL.
 
-The Apps Script source is not part of this repository. The production contact flow has not been independently verified from this static project; confirm the deployed script and its message-storage and notification behavior before relying on it.
+Before deploying, add the existing Apps Script `/exec` URL as the `APPS_SCRIPT_URL` environment variable in the Vercel project (Production and any Preview environments). Do not include credentials in frontend code. Copy [`apps-script/Code.gs`](./apps-script/Code.gs) into the existing Apps Script project, replacing its source while retaining its Script Properties and spreadsheet IDs. Run `authorizeEmailSending` once from the Apps Script editor to grant the required email scope, then edit the existing web app deployment to publish a new version. Keep its current deployment URL and ensure the web app executes as the owner and is accessible to anyone.
+
+The Apps Script handler saves each valid message before attempting either email. It sends a styled notification to the portfolio owner with the sender's details and message, and separately attempts a confirmation email to the sender. The response distinguishes whether each `MailApp.sendEmail` call was accepted by Apps Script; this does not verify final inbox delivery. Check Apps Script → Executions for failures and check spam folders when testing.
+
+The browser disables repeat submits while a request is in flight and reports save/notification/confirmation status from the API response. Run the Vercel Function locally with `vercel dev`; a static file server alone cannot run `/api/contact`.
 
 ## Visitor analytics
 

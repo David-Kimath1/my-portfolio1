@@ -301,33 +301,65 @@ document.addEventListener("DOMContentLoaded", () => {
             if (submitButtonLabel) submitButtonLabel.textContent = isSubmitting ? "Sending…" : "Send message";
         }
 
+        let isSubmitting = false;
+
         contactForm.addEventListener("submit", (event) => {
             event.preventDefault();
+            if (isSubmitting) return;
 
             const values = validateForm();
             if (!values) return;
 
-            const payload = new URLSearchParams(new FormData(contactForm));
-            payload.set("timestamp", new Date().toISOString());
-
-            formMessage.textContent = "";
-            formMessage.removeAttribute("data-state");
+            isSubmitting = true;
+            formMessage.textContent = "Sending your message…";
+            formMessage.setAttribute("data-state", "pending");
             setSubmitting(true);
 
-            fetch(contactForm.action, { method: "POST", body: payload })
-                .then((response) => response.text())
-                .then((result) => {
-                    if (result.trim() !== "Success") throw new Error(`Unexpected response: ${result}`);
-                    formMessage.textContent = "Message sent — thanks for reaching out. I'll reply by email soon.";
-                    formMessage.setAttribute("data-state", "success");
+            fetch(contactForm.dataset.endpoint || contactForm.action, {
+                method: "POST",
+                headers: {
+                    "Accept": "application/json",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(values)
+            })
+                .then(async (response) => {
+                    let result;
+                    try {
+                        result = await response.json();
+                    } catch {
+                        throw new Error("The contact service returned an unreadable response.");
+                    }
+
+                    if (!response.ok || result.saved !== true) {
+                        throw new Error("The contact service could not save the message.");
+                    }
+
                     contactForm.reset();
+
+                    if (!result.notificationAccepted) {
+                        formMessage.textContent = "Your message was saved, but the notification email could not be submitted. Please email me directly if your message is urgent.";
+                        formMessage.setAttribute("data-state", "warning");
+                    } else if (result.confirmationAccepted === false) {
+                        formMessage.textContent = "Your message was saved and the notification was submitted, but we couldn't submit a confirmation email.";
+                        formMessage.setAttribute("data-state", "warning");
+                    } else if (result.confirmationAccepted === null) {
+                        formMessage.textContent = "Your message was saved and the notification was submitted, but confirmation-email status could not be verified.";
+                        formMessage.setAttribute("data-state", "warning");
+                    } else {
+                        formMessage.textContent = "Message sent successfully. Your message was saved and confirmation emails were submitted.";
+                        formMessage.setAttribute("data-state", "success");
+                    }
                 })
                 .catch((error) => {
                     console.error("Contact form submission failed:", error);
-                    formMessage.textContent = "Couldn't send that automatically. Please email me directly instead.";
+                    formMessage.textContent = "We couldn't confirm that your message was saved. Please try again or email me directly.";
                     formMessage.setAttribute("data-state", "error");
                 })
-                .finally(() => setSubmitting(false));
+                .finally(() => {
+                    isSubmitting = false;
+                    setSubmitting(false);
+                });
         });
     }
 
