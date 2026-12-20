@@ -1,6 +1,8 @@
 const APPS_SCRIPT_URL = document.getElementById("contactForm")?.getAttribute("action");
+document.documentElement.classList.add("has-js");
 
 document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("pageLoader")?.classList.add("is-hidden");
     document.body.classList.add("js-enabled");
 
     const customCursor = document.getElementById("customCursor");
@@ -298,6 +300,8 @@ document.addEventListener("DOMContentLoaded", () => {
         function setSubmitting(isSubmitting) {
             if (!submitButton) return;
             submitButton.disabled = isSubmitting;
+            submitButton.classList.toggle("is-loading", isSubmitting);
+            submitButton.setAttribute("aria-busy", String(isSubmitting));
             if (submitButtonLabel) submitButtonLabel.textContent = isSubmitting ? "Sending…" : "Send message";
         }
 

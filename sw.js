@@ -1,4 +1,4 @@
-const CACHE_NAME = "david-kimathi-portfolio-v4";
+const CACHE_NAME = "david-kimathi-portfolio-v5";
 const APP_SHELL = [
     "./",
     "./index.html",

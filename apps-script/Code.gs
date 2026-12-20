@@ -200,28 +200,16 @@ function saveContactMessage(data) {
     }
 
     let confirmationAccepted = false;
-    const confirmationHtml = buildEmailLayout(
-      "Thanks for reaching out",
-      `Hello ${escapedName}, your message has been received. I’ll get back to you as soon as I can.`,
-      `<div style="border-top:1px solid #e2e8f0;padding-top:18px">
-        <p style="margin:0 0 8px;color:#64748b;font-size:13px">Your message</p>
-        <div style="color:#0f172a;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere">${escapedMessage}</div>
-      </div>
-      <p style="margin:22px 0 0;color:#64748b;font-size:13px">This is an automated confirmation. You can reply to this email to reach me.</p>`,
-      "We received your portfolio message"
-    );
-
     try {
       MailApp.sendEmail({
         to: email,
         replyTo: "mubichidavidkimathi@gmail.com",
-        subject: "Thanks for contacting David",
+        name: "David Kimathi Mubichi",
+        subject: "I received your message",
         body:
           "Hello " + name + ",\n\n" +
-          "Thanks for reaching out. Your message has been received, and I’ll get back to you as soon as I can.\n\n" +
-          "Your message:\n" + message + "\n\n" +
-          "This is an automated confirmation. You can reply to this email to reach me.",
-        htmlBody: confirmationHtml
+          "Thanks for reaching out through my portfolio. I received your message and will reply as soon as I can.\n\n" +
+          "David Kimathi Mubichi"
       });
       confirmationAccepted = true;
       console.log("MailApp accepted the sender confirmation.");

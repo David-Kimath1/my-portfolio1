@@ -25,6 +25,16 @@
     <script src="script.js" defer></script>
 </head>
 <body>
+    <div class="page-loader" id="pageLoader" aria-hidden="true">
+        <div class="page-loader-spinner">
+            <span class="page-loader-ring"></span>
+            <span class="page-loader-ring"></span>
+            <span class="page-loader-ring"></span>
+            <span class="page-loader-ring"></span>
+            <span class="page-loader-ring"></span>
+            <span class="page-loader-ring"></span>
+        </div>
+    </div>
     <div class="custom-cursor" id="customCursor" aria-hidden="true">
         <span class="custom-cursor-dot"></span>
         <span class="custom-cursor-ring"></span>
@@ -295,9 +305,15 @@
                         <textarea id="message" name="message" rows="5" maxlength="5000" required aria-describedby="messageError"></textarea>
                         <span class="field-error" id="messageError"></span>
                     </div>
-                    <button class="button button-primary submit-button" id="submitBtn" type="submit"><span>Send message</span><i class="bx bx-send" aria-hidden="true"></i></button>
+                    <button class="button button-primary submit-button" id="submitBtn" type="submit">
+                        <span class="submit-button-label">Send message</span>
+                        <span class="submit-spinner" aria-hidden="true">
+                            <span></span><span></span><span></span><span></span><span></span>
+                            <span></span><span></span><span></span><span></span><span></span>
+                        </span>
+                        <i class="bx bx-send submit-button-icon" aria-hidden="true"></i>
+                    </button>
                     <p class="form-status" id="formMessage" role="status" aria-live="polite"></p>
-                    <p class="form-note">This sends straight to me, no email app required. You can also <a href="mailto:mubichidavidkimathi@gmail.com">write to me directly</a>.</p>
                 </form>
             </div>
         </section>
