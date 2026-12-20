@@ -38,7 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (dotIndex !== -1) trailDots.splice(dotIndex, 1);
             }, { once: true });
 
-            if (trailDots.length > 16) trailDots.shift().remove();
+            if (trailDots.length > 48) trailDots.shift().remove();
         });
         document.addEventListener("pointerleave", () => customCursor.classList.remove("is-visible"));
         window.addEventListener("blur", () => customCursor.classList.remove("is-visible"));
@@ -240,6 +240,28 @@ document.addEventListener("DOMContentLoaded", () => {
         const emailInput = document.getElementById("email");
         const messageInput = document.getElementById("message");
         const formMessage = document.getElementById("formMessage");
+        let formMessageTimer = null;
+        let formMessageFadeTimer = null;
+
+        function clearFormMessageTimers() {
+            window.clearTimeout(formMessageTimer);
+            window.clearTimeout(formMessageFadeTimer);
+            formMessageTimer = null;
+            formMessageFadeTimer = null;
+        }
+
+        function scheduleSuccessMessageDismissal() {
+            clearFormMessageTimers();
+            formMessageTimer = window.setTimeout(() => {
+                formMessage.classList.add("is-fading");
+                formMessageFadeTimer = window.setTimeout(() => {
+                    formMessage.textContent = "";
+                    formMessage.removeAttribute("data-state");
+                    formMessage.classList.remove("is-fading");
+                    formMessageFadeTimer = null;
+                }, 350);
+            }, 4000);
+        }
 
         const fields = [
             { input: nameInput, error: document.getElementById("nameError"), label: "Name" },
@@ -260,6 +282,8 @@ document.addEventListener("DOMContentLoaded", () => {
         function validateForm() {
             let firstInvalidField = null;
             fields.forEach(clearFieldError);
+            clearFormMessageTimers();
+            formMessage.classList.remove("is-fading");
             formMessage.textContent = "";
             formMessage.removeAttribute("data-state");
 
@@ -360,6 +384,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     } else {
                         formMessage.textContent = "Message sent successfully. Your message was saved and confirmation emails were submitted.";
                         formMessage.setAttribute("data-state", "success");
+                        scheduleSuccessMessageDismissal();
                     }
                 })
                 .catch(async (error) => {

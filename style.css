@@ -157,7 +157,7 @@ body.custom-cursor-enabled [contenteditable="true"] {
     box-shadow: 0 0 12px rgba(96, 165, 250, 0.8);
     pointer-events: none;
     transform: translate(-50%, -50%);
-    animation: cursor-trail-fade 520ms ease-out forwards;
+    animation: cursor-trail-fade 1100ms ease-out forwards;
 }
 
 .custom-cursor-dot,
@@ -1671,6 +1671,11 @@ textarea {
     min-height: 0;
     margin: 0;
     font-size: 12px;
+    transition: opacity 350ms ease;
+}
+
+.form-status.is-fading {
+    opacity: 0;
 }
 
 .form-status:not(:empty) {

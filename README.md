@@ -20,7 +20,7 @@ The PWA service worker is available on localhost and on the deployed HTTPS site.
 - Sections for profile, experience, technical skills, services, projects, and contact.
 - Downloadable CV at `assets/David_Kimathi_CV.pdf`.
 - Installable Android PWA with matching DKM app icons and an offline-cached site shell.
-- Contact form with client-side validation, a three-second minimum centered submission loader, and a five-second page-load indicator.
+- Contact form with client-side validation, a three-second minimum centered submission loader, success feedback that fades after four seconds, and a five-second page-load indicator.
 - Google Apps Script integration for contact submissions and visitor analytics.
 - Reduced-motion support, keyboard focus styling, and non-JavaScript content visibility.
 
