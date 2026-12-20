@@ -105,8 +105,8 @@ function renderMetrics(summary) {
         renderMetric("Sessions", formatNumber(summary.sessions), "Visits after 30 minutes of inactivity"),
         renderMetric("Unique visitors", formatNumber(summary.uniqueVisitors), "Approximate browser-based count"),
         renderMetric("Page views", formatNumber(summary.pageViews), "Portfolio page loads"),
-        renderMetric("CV clicks", formatNumber(summary.cvClicks), `${formatNumber(summary.cvUniqueVisitors)} visitors clicked`),
-        renderMetric("Contact submissions", formatNumber(summary.contactSubmissions), `${formatNumber(summary.contactUniqueVisitors)} visitors submitted`),
+        renderMetric("CV clicks", formatNumber(summary.cvClicks), `${formatNumber(summary.cvUniqueVisitors)} ${Number(summary.cvUniqueVisitors) === 1 ? "visitor" : "visitors"} clicked`),
+        renderMetric("Contact submissions", formatNumber(summary.contactSubmissions), `${formatNumber(summary.contactUniqueVisitors)} ${Number(summary.contactUniqueVisitors) === 1 ? "visitor" : "visitors"} submitted`),
         renderMetric("Avg. time engaged", formatDuration(summary.averageTimeSpentSeconds), "For visits with a time event")
     );
 }
@@ -185,17 +185,17 @@ function renderTrend(dailyVisits) {
     }
     empty.hidden = true;
 
-    const padding = { top: 12, right: 12, bottom: 30, left: 36 };
+    const padding = { top: 18, right: 18, bottom: 34, left: 42 };
     const chartWidth = width - padding.left - padding.right;
     const chartHeight = height - padding.top - padding.bottom;
     const maxValue = Math.max(1, ...values.flatMap((item) => [item.sessions, item.pageViews]));
     canvasContext.font = "10px system-ui, sans-serif";
     canvasContext.textBaseline = "middle";
 
-    for (let step = 0; step <= 3; step++) {
-        const y = padding.top + chartHeight * step / 3;
-        const value = Math.round(maxValue * (3 - step) / 3);
-        canvasContext.strokeStyle = "rgba(148, 163, 184, 0.15)";
+    for (let step = 0; step <= 4; step++) {
+        const y = padding.top + chartHeight * step / 4;
+        const value = Math.round(maxValue * (4 - step) / 4);
+        canvasContext.strokeStyle = "rgba(72, 179, 231, 0.11)";
         canvasContext.beginPath();
         canvasContext.moveTo(padding.left, y);
         canvasContext.lineTo(width - padding.right, y);
@@ -205,24 +205,121 @@ function renderTrend(dailyVisits) {
         canvasContext.fillText(String(value), padding.left - 7, y);
     }
 
-    const slot = chartWidth / values.length;
-    const barWidth = Math.max(2, Math.min(12, slot * 0.28));
     values.forEach((item, index) => {
-        const center = padding.left + slot * (index + 0.5);
-        const sessionHeight = item.sessions / maxValue * chartHeight;
-        const viewHeight = item.pageViews / maxValue * chartHeight;
-        canvasContext.fillStyle = "#54dfc2";
-        canvasContext.fillRect(center - barWidth - 1, padding.top + chartHeight - sessionHeight, barWidth, sessionHeight);
-        canvasContext.fillStyle = "#67b7ff";
-        canvasContext.fillRect(center + 1, padding.top + chartHeight - viewHeight, barWidth, viewHeight);
-
-        const showLabel = values.length <= 10 || index === 0 || index === values.length - 1 || index % Math.ceil(values.length / 7) === 0;
-        if (showLabel) {
-            canvasContext.fillStyle = "#8192a8";
-            canvasContext.textAlign = "center";
-            canvasContext.fillText(item.date.slice(5), center, height - 12);
-        }
+        const showLabel = values.length <= 10 || index === 0 || index === values.length - 1
+            || index % Math.ceil(values.length / 7) === 0;
+        if (!showLabel) return;
+        const x = values.length === 1
+            ? padding.left + chartWidth / 2
+            : padding.left + index * chartWidth / (values.length - 1);
+        canvasContext.strokeStyle = "rgba(72, 179, 231, 0.07)";
+        canvasContext.beginPath();
+        canvasContext.moveTo(x, padding.top);
+        canvasContext.lineTo(x, padding.top + chartHeight);
+        canvasContext.stroke();
+        canvasContext.fillStyle = "#8192a8";
+        canvasContext.textAlign = "center";
+        canvasContext.fillText(item.date.slice(5).replace("-", "/"), x, height - 12);
     });
+
+    const baseline = padding.top + chartHeight;
+    canvasContext.strokeStyle = "rgba(44, 197, 235, 0.48)";
+    canvasContext.lineWidth = 1;
+    canvasContext.beginPath();
+    canvasContext.moveTo(padding.left, padding.top);
+    canvasContext.lineTo(padding.left, baseline);
+    canvasContext.lineTo(width - padding.right, baseline);
+    canvasContext.stroke();
+
+    canvasContext.fillStyle = "#51dcf4";
+    canvasContext.beginPath();
+    canvasContext.moveTo(padding.left - 4, padding.top + 7);
+    canvasContext.lineTo(padding.left, padding.top);
+    canvasContext.lineTo(padding.left + 4, padding.top + 7);
+    canvasContext.closePath();
+    canvasContext.fill();
+    canvasContext.beginPath();
+    canvasContext.moveTo(width - padding.right - 7, baseline - 4);
+    canvasContext.lineTo(width - padding.right, baseline);
+    canvasContext.lineTo(width - padding.right - 7, baseline + 4);
+    canvasContext.closePath();
+    canvasContext.fill();
+
+    const pointsFor = (property) => values.map((item, index) => ({
+        x: values.length === 1
+            ? padding.left + chartWidth / 2
+            : padding.left + index * chartWidth / (values.length - 1),
+        y: baseline - (Number(item[property]) || 0) / maxValue * chartHeight,
+        value: Number(item[property]) || 0
+    }));
+
+    const traceSmoothLine = (points) => {
+        canvasContext.beginPath();
+        canvasContext.moveTo(points[0].x, points[0].y);
+        for (let index = 1; index < points.length; index++) {
+            const previous = points[index - 1];
+            const current = points[index];
+            const midpoint = (previous.x + current.x) / 2;
+            canvasContext.bezierCurveTo(midpoint, previous.y, midpoint, current.y, current.x, current.y);
+        }
+    };
+
+    const pageViewPoints = pointsFor("pageViews");
+    const sessionPoints = pointsFor("sessions");
+    const areaGradient = canvasContext.createLinearGradient(0, padding.top, 0, baseline);
+    areaGradient.addColorStop(0, "rgba(48, 219, 239, 0.2)");
+    areaGradient.addColorStop(1, "rgba(48, 219, 239, 0)");
+    traceSmoothLine(sessionPoints);
+    canvasContext.lineTo(sessionPoints[sessionPoints.length - 1].x, baseline);
+    canvasContext.lineTo(sessionPoints[0].x, baseline);
+    canvasContext.closePath();
+    canvasContext.fillStyle = areaGradient;
+    canvasContext.fill();
+
+    const drawSeries = (points, colors, glow, lineWidth, blur) => {
+        const gradient = canvasContext.createLinearGradient(padding.left, 0, width - padding.right, 0);
+        gradient.addColorStop(0, colors[0]);
+        gradient.addColorStop(0.52, colors[1]);
+        gradient.addColorStop(1, colors[2]);
+        traceSmoothLine(points);
+        canvasContext.strokeStyle = gradient;
+        canvasContext.lineWidth = lineWidth;
+        canvasContext.lineCap = "round";
+        canvasContext.lineJoin = "round";
+        canvasContext.shadowColor = glow;
+        canvasContext.shadowBlur = blur;
+        canvasContext.stroke();
+        canvasContext.shadowBlur = 0;
+    };
+
+    drawSeries(pageViewPoints, ["#2378e7", "#31b9f1", "#367adf"], "rgba(36, 143, 255, 0.58)", 2, 8);
+    drawSeries(sessionPoints, ["#33b8ff", "#45f0e2", "#2ed8f4"], "rgba(37, 222, 245, 0.84)", 2.8, 15);
+
+    const peakIndex = sessionPoints.reduce((highest, point, index, list) =>
+        point.value > list[highest].value ? index : highest, 0);
+    const markerIndexes = new Set([
+        Math.round((sessionPoints.length - 1) / 3),
+        peakIndex,
+        Math.round((sessionPoints.length - 1) * 2 / 3)
+    ]);
+    markerIndexes.forEach((index) => {
+        const point = sessionPoints[index];
+        const glow = canvasContext.createRadialGradient(point.x, point.y, 1, point.x, point.y, 11);
+        glow.addColorStop(0, "rgba(104, 255, 245, 0.65)");
+        glow.addColorStop(1, "rgba(104, 255, 245, 0)");
+        canvasContext.fillStyle = glow;
+        canvasContext.beginPath();
+        canvasContext.arc(point.x, point.y, 11, 0, Math.PI * 2);
+        canvasContext.fill();
+        canvasContext.fillStyle = "#eaffff";
+        canvasContext.beginPath();
+        canvasContext.arc(point.x, point.y, 3.2, 0, Math.PI * 2);
+        canvasContext.fill();
+        canvasContext.strokeStyle = "#40e9f4";
+        canvasContext.lineWidth = 1.4;
+        canvasContext.stroke();
+    });
+
 }
 
 function formatNumber(value) {

@@ -41,6 +41,10 @@
                 <button class="button button-primary" type="submit" id="connectButton">Connect dashboard</button>
                 <p class="connect-status" id="connectStatus" role="status" aria-live="polite"></p>
                 <p class="privacy-note">Credentials stay in memory for this page session and are sent only to this dashboard over HTTPS.</p>
+                <details class="login-help">
+                    <summary>Login help and password reset</summary>
+                    <p>Use the username and password configured in this dashboard's Vercel project. If you forget them, the project owner can change <code>ANALYTICS_DASHBOARD_USER</code> and <code>ANALYTICS_DASHBOARD_PASSWORD</code> in Vercel under Settings → Environment Variables, then redeploy. There is no email reset link.</p>
+                </details>
             </form>
         </section>
 

@@ -185,6 +185,10 @@ button { cursor: pointer; }
 
 .connect-status[data-state="error"], .dashboard-status[data-state="error"] { color: var(--danger); }
 .privacy-note { margin: 0; color: #8292a8; font-size: 11px; line-height: 1.5; }
+.login-help { padding-top: 9px; border-top: 1px solid var(--line); }
+.login-help summary { color: #b7c8db; font-size: 11px; cursor: pointer; }
+.login-help p { margin: 9px 0 0; color: #8292a8; font-size: 11px; line-height: 1.6; }
+.login-help code { color: #b9e8ff; overflow-wrap: anywhere; }
 
 .dashboard-heading {
     display: flex;
@@ -225,9 +229,15 @@ button { cursor: pointer; }
 .chart-legend { gap: 16px; color: var(--muted); font-size: 11px; }
 .chart-legend span { display: flex; align-items: center; gap: 7px; }
 .chart-legend i { width: 8px; height: 8px; border-radius: 50%; }
-.legend-sessions { background: var(--teal); }
-.legend-views { background: var(--blue); }
-.chart-wrap { height: 245px; margin-top: 20px; }
+.legend-sessions { background: var(--teal); box-shadow: 0 0 10px rgba(84, 223, 194, 0.75); }
+.legend-views { background: var(--blue); box-shadow: 0 0 10px rgba(103, 183, 255, 0.7); }
+.chart-wrap {
+    height: 245px;
+    margin-top: 20px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: radial-gradient(ellipse at 50% 100%, rgba(25, 115, 163, 0.12), transparent 72%);
+}
 .chart-wrap canvas { display: block; width: 100%; height: 100%; }
 .chart-empty { margin: -160px 0 120px; color: var(--muted); text-align: center; font-size: 13px; }
 

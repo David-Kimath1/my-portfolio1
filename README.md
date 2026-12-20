@@ -21,4 +21,14 @@ Add the same token in Apps Script under **Project Settings → Script Properties
 
 The private dashboard lives in `analytics-dashboard/` and can be deployed as a second Vercel project using the same GitHub repository. Set its **Root Directory** to `analytics-dashboard`, then add the same `APPS_SCRIPT_URL`, `ANALYTICS_ADMIN_TOKEN`, `ANALYTICS_DASHBOARD_USER`, and `ANALYTICS_DASHBOARD_PASSWORD` environment variables. Its API requires the dashboard credentials and reads only aggregate analytics through Apps Script.
 
-The dashboard asks for the portfolio URL as a report label; it does not scrape the site. Metrics come from the existing event collector and spreadsheet. The portfolio now records successful contact submissions and CV clicks without including message contents or email addresses. CSV export downloads a report; **Save as PDF** opens the browser print dialog so the report can be saved as a PDF.
+### How it works
+
+The portfolio records page views, sessions, referrers, devices, browsers, section visits, outbound-link clicks, CV clicks, and successfully saved contact submissions. The browser sends these events to the portfolio's `/api/analytics` endpoint; the Vercel function validates them and uses the private token to write them to the Apps Script analytics spreadsheet. Contact contents and email addresses are not included in analytics events.
+
+The separate dashboard asks for the portfolio URL only as a report label; it does not scrape the site. When you sign in, its API uses the dashboard username and password to authorize the request, then fetches an aggregate report from Apps Script. Credentials are kept in page memory, not browser storage. The dashboard offers 7-, 30-, and 90-day reports, CSV download, and **Save as PDF** through the browser print dialog. CV-click and contact-conversion counts begin when the tracking update is live; older records are not backfilled.
+
+### Sign in and reset a forgotten password
+
+After deploying the dashboard project, open its Vercel URL and enter the values configured in that dashboard project's `ANALYTICS_DASHBOARD_USER` and `ANALYTICS_DASHBOARD_PASSWORD` environment variables. Enter your portfolio's HTTPS URL as the report label.
+
+There is no email-based password reset. If you forget the login, open **Vercel → analytics dashboard project → Settings → Environment Variables**, set a new `ANALYTICS_DASHBOARD_USER` and a unique `ANALYTICS_DASHBOARD_PASSWORD` of at least 16 characters, save, and redeploy the dashboard. The dashboard's environment variables are separate from the portfolio project's variables; changing the portfolio project alone will not reset dashboard access. Never share either password in chat.
