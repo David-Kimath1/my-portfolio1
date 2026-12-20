@@ -13,9 +13,12 @@
     <meta property="og:image" content="https://my-portfolio1-weld.vercel.app/images/profile-picture.png">
     <title>David Kimathi Mubichi | IT Support & Web Development</title>
     <script>
+        const pageLoaderStartedAt = performance.now();
         document.documentElement.classList.add("has-js");
         document.addEventListener("DOMContentLoaded", () => {
-            document.getElementById("pageLoader")?.classList.add("is-hidden");
+            const pageLoader = document.getElementById("pageLoader");
+            const remainingVisibleTime = Math.max(0, 300 - (performance.now() - pageLoaderStartedAt));
+            window.setTimeout(() => pageLoader?.classList.add("is-hidden"), remainingVisibleTime);
         }, { once: true });
     </script>
     <link rel="canonical" href="https://my-portfolio1-weld.vercel.app/">

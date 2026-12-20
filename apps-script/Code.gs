@@ -205,10 +205,11 @@ function saveContactMessage(data) {
         to: email,
         replyTo: "mubichidavidkimathi@gmail.com",
         name: "David Kimathi Mubichi",
-        subject: "I received your message",
+        subject: "Thank You for contacting David Mubichi",
         body:
           "Hello " + name + ",\n\n" +
           "Thanks for reaching out through my portfolio. I received your message and will reply as soon as I can.\n\n" +
+          "This confirms that your message was received through David Mubichi's website.\n\n" +
           "David Kimathi Mubichi"
       });
       confirmationAccepted = true;
@@ -254,7 +255,7 @@ function buildEmailLayout(title, intro, content, preheader) {
         <tr><td style="padding:24px 28px 14px;font-size:20px;font-weight:700;color:#12345a">${escapeHtml(title)}</td></tr>
         <tr><td style="padding:0 28px 18px;font-size:14px;line-height:1.6;color:#334155">${intro}</td></tr>
         <tr><td style="padding:0 28px 26px">${content}</td></tr>
-        <tr><td style="padding:16px 28px;background:#f3f4f6;color:#64748b;font-size:12px">Portfolio contact form</td></tr>
+        <tr><td style="padding:16px 28px;background:#f3f4f6;color:#64748b;font-size:12px">Sent from David Kimathi Mubichi's website</td></tr>
       </table>
     </body>
   </html>`;
