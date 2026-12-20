@@ -39,7 +39,7 @@ The dashboard asks for the portfolio URL only as a report label; it does not scr
 
 ### Install the portfolio and dashboard
 
-Both sites are installable progressive web apps and adapt their layouts for phones and tablets. On Android/Chrome, open each HTTPS site and choose **Install app** or **Add to Home screen** from the browser menu. On iPhone/iPad, open each site in Safari, tap **Share**, then **Add to Home Screen**. The portfolio can open its cached app shell offline; contact submissions and live external content still need a connection. The analytics dashboard can open its cached interface offline, but signing in and loading reports require a connection.
+Both sites are installable progressive web apps and adapt their layouts for phones and tablets. The portfolio keeps its DKM icon; Analytics has a separate chart icon. On Android/Chrome, open each HTTPS site and choose **Install app** or **Add to Home screen** from the browser menu. On iPhone/iPad, open each site in Safari, tap **Share**, then **Add to Home Screen**. The portfolio can open its cached app shell offline; contact submissions and live external content still need a connection. The analytics dashboard can open its cached interface offline, but signing in and loading reports require a connection.
 
 ### Sign in with a passkey
 

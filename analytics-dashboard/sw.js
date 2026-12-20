@@ -1,10 +1,11 @@
-const CACHE_NAME = "portfolio-analytics-v1";
+const CACHE_NAME = "portfolio-analytics-v2";
 const APP_SHELL = [
     "./",
     "./index.html",
     "./style.css",
     "./dashboard.js",
     "./manifest.webmanifest",
+    "./icons/icon.svg",
     "./icons/icon-192.png",
     "./icons/icon-512.png"
 ];

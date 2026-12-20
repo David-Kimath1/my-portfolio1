@@ -11,7 +11,7 @@ async function buildDashboard() {
     fs.copyFileSync(path.join(dashboardDirectory, "style.css"), path.join(outputDirectory, "style.css"));
     fs.copyFileSync(path.join(dashboardDirectory, "manifest.webmanifest"), path.join(outputDirectory, "manifest.webmanifest"));
     fs.copyFileSync(path.join(dashboardDirectory, "sw.js"), path.join(outputDirectory, "sw.js"));
-    fs.cpSync(path.resolve(dashboardDirectory, "..", "icons"), path.join(outputDirectory, "icons"), { recursive: true });
+    fs.cpSync(path.join(dashboardDirectory, "icons"), path.join(outputDirectory, "icons"), { recursive: true });
     await esbuild.build({
         entryPoints: [path.join(dashboardDirectory, "dashboard.js")],
         outfile: path.join(outputDirectory, "dashboard.js"),
