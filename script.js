@@ -319,6 +319,7 @@ document.addEventListener("DOMContentLoaded", () => {
             formMessage.textContent = "Sending your message…";
             formMessage.setAttribute("data-state", "pending");
             setSubmitting(true);
+            const submissionStartedAt = performance.now();
 
             fetch(contactForm.dataset.endpoint || contactForm.action, {
                 method: "POST",
@@ -340,6 +341,11 @@ document.addEventListener("DOMContentLoaded", () => {
                         throw new Error("The contact service could not save the message.");
                     }
 
+                    const remainingSpinnerTime = Math.max(0, 3000 - (performance.now() - submissionStartedAt));
+                    if (remainingSpinnerTime > 0) {
+                        await new Promise((resolve) => window.setTimeout(resolve, remainingSpinnerTime));
+                    }
+
                     contactForm.reset();
 
                     if (!result.notificationAccepted) {
@@ -356,7 +362,12 @@ document.addEventListener("DOMContentLoaded", () => {
                         formMessage.setAttribute("data-state", "success");
                     }
                 })
-                .catch((error) => {
+                .catch(async (error) => {
+                    const remainingSpinnerTime = Math.max(0, 3000 - (performance.now() - submissionStartedAt));
+                    if (remainingSpinnerTime > 0) {
+                        await new Promise((resolve) => window.setTimeout(resolve, remainingSpinnerTime));
+                    }
+
                     console.error("Contact form submission failed:", error);
                     formMessage.textContent = "We couldn't confirm that your message was saved. Please try again or email me directly.";
                     formMessage.setAttribute("data-state", "error");

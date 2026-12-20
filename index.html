@@ -17,7 +17,7 @@
         document.documentElement.classList.add("has-js");
         document.addEventListener("DOMContentLoaded", () => {
             const pageLoader = document.getElementById("pageLoader");
-            const remainingVisibleTime = Math.max(0, 300 - (performance.now() - pageLoaderStartedAt));
+            const remainingVisibleTime = Math.max(0, 5000 - (performance.now() - pageLoaderStartedAt));
             window.setTimeout(() => pageLoader?.classList.add("is-hidden"), remainingVisibleTime);
         }, { once: true });
     </script>
