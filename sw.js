@@ -1,4 +1,4 @@
-const CACHE_NAME = "david-kimathi-portfolio-v12";
+const CACHE_NAME = "david-kimathi-portfolio-v13";
 const APP_SHELL = [
     "./",
     "./index.html",
@@ -13,7 +13,7 @@ const APP_SHELL = [
     "./v1/style.css",
     "./v1/script.js",
     "./images/profile-picture.png",
-    "./assets/David_Kimathi_CV.pdf"
+    "./assets/David_Kimathi_Updated_CV.pdf"
 ];
 
 self.addEventListener("install", (event) => {

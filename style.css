@@ -278,7 +278,7 @@ textarea {
 .site-header {
     position: sticky;
     z-index: 100;
-    top: 0;
+    top: env(safe-area-inset-top, 0px);
     border-bottom: 1px solid rgba(177, 195, 225, 0.09);
     background: rgba(10, 16, 32, 0.9);
     backdrop-filter: blur(16px);
@@ -2104,6 +2104,32 @@ textarea {
     .footer-bottom {
         min-height: 58px;
         font-size: 9px;
+    }
+}
+
+@media (max-width: 380px) {
+    .container {
+        width: calc(100% - 28px);
+    }
+
+    .header-inner {
+        gap: 12px;
+    }
+
+    .brand-name {
+        font-size: 13px;
+    }
+
+    .hero h1 {
+        font-size: clamp(32px, 9.5vw, 36px);
+    }
+
+    .hero-actions {
+        flex-direction: column;
+    }
+
+    .hero-actions .button {
+        width: 100%;
     }
 }
 

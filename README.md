@@ -37,6 +37,10 @@ The portfolio records page views, sessions, referrers, devices, browsers, sectio
 
 The dashboard asks for the portfolio URL only as a report label; it does not scrape the site. Its API accepts analytics reads only with a valid signed session. Passkey challenges and credential public keys are stored in Apps Script Script Properties through the private token; biometric data never leaves the device. Recovery sign-in is limited to five failed attempts per 15 minutes. Sessions expire after eight hours. The dashboard offers 7-, 30-, and 90-day reports, CSV download, and **Save as PDF** through the browser print dialog. CV-click and contact-conversion counts begin when the tracking update is live; older records are not backfilled.
 
+### Install the portfolio and dashboard
+
+Both sites are installable progressive web apps and adapt their layouts for phones and tablets. On Android/Chrome, open each HTTPS site and choose **Install app** or **Add to Home screen** from the browser menu. On iPhone/iPad, open each site in Safari, tap **Share**, then **Add to Home Screen**. The portfolio can open its cached app shell offline; contact submissions and live external content still need a connection. The analytics dashboard can open its cached interface offline, but signing in and loading reports require a connection.
+
 ### Sign in with a passkey
 
 Open the dashboard's Vercel URL, enter the portfolio's HTTPS URL as the report label, then choose **Sign in with passkey**. Your device may ask for a fingerprint, face recognition, or screen-lock PIN. The biometric check happens locally; the site receives only a cryptographic proof. After signing in, use **Add passkey on this device** to register the device. You can add or remove passkeys under **Manage passkeys**.

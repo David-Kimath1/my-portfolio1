@@ -601,3 +601,8 @@ window.addEventListener("resize", () => {
 });
 
 restorePortfolioUrl();
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("./sw.js")
+        .catch((error) => console.error("Unable to register the analytics dashboard service worker:", error));
+}
