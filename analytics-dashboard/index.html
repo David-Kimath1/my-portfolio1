@@ -23,29 +23,29 @@
             <div class="connect-copy">
                 <p class="eyebrow">PRIVATE DASHBOARD</p>
                 <h1 id="connectTitle">See how your portfolio is performing.</h1>
-                <p>Connect to the analytics already collected by your portfolio. Your website URL labels this report; it does not scrape or discover visitor history.</p>
+                <p>Sign in with a passkey on your device. Your fingerprint, face, or device PIN unlocks it locally; biometric data is never sent to this website.</p>
             </div>
-            <form id="connectForm" class="connect-form">
+            <div class="connect-form">
                 <label for="portfolioUrl">Portfolio website URL</label>
                 <input id="portfolioUrl" name="portfolioUrl" type="url" placeholder="https://your-portfolio.example" autocomplete="url" required>
-                <div class="credential-row">
-                    <div>
-                        <label for="username">Dashboard username</label>
-                        <input id="username" name="username" type="text" autocomplete="username" required>
-                    </div>
-                    <div>
-                        <label for="password">Dashboard password</label>
-                        <input id="password" name="password" type="password" autocomplete="current-password" required>
-                    </div>
-                </div>
-                <button class="button button-primary" type="submit" id="connectButton">Connect dashboard</button>
+                <button class="button button-primary" id="passkeyButton" type="button">Sign in with passkey</button>
                 <p class="connect-status" id="connectStatus" role="status" aria-live="polite"></p>
-                <p class="privacy-note">Credentials stay in memory for this page session and are sent only to this dashboard over HTTPS.</p>
-                <details class="login-help">
-                    <summary>Login help and password reset</summary>
-                    <p>Use the username and password configured in this dashboard's Vercel project. If you forget them, the project owner can change <code>ANALYTICS_DASHBOARD_USER</code> and <code>ANALYTICS_DASHBOARD_PASSWORD</code> in Vercel under Settings → Environment Variables, then redeploy. There is no email reset link.</p>
+                <p class="privacy-note">If this device has no registered passkey, use the recovery password below. A device without a passkey is never let in automatically.</p>
+                <details class="recovery-panel" id="recoveryPanel">
+                    <summary>Use recovery password</summary>
+                    <form id="recoveryForm" class="recovery-form">
+                        <label for="username">Recovery username</label>
+                        <input id="username" name="username" type="text" autocomplete="username" required>
+                        <label for="password">Recovery password</label>
+                        <input id="password" name="password" type="password" autocomplete="current-password" required>
+                        <button class="button button-secondary" type="submit" id="recoveryButton">Sign in with recovery password</button>
+                    </form>
                 </details>
-            </form>
+                <details class="login-help">
+                    <summary>Forgot the recovery password?</summary>
+                    <p>In this dashboard's Vercel project, replace <code>ANALYTICS_DASHBOARD_USER</code> and <code>ANALYTICS_DASHBOARD_PASSWORD</code> under Settings → Environment Variables, then redeploy. Use recovery login to add a new passkey afterward.</p>
+                </details>
+            </div>
         </section>
 
         <section class="dashboard" id="dashboard" hidden aria-labelledby="dashboardTitle">
@@ -68,6 +68,15 @@
             </div>
 
             <p class="dashboard-status" id="dashboardStatus" role="status" aria-live="polite"></p>
+
+            <div class="passkey-controls" id="passkeyControls" hidden>
+                <button class="button button-secondary" id="addPasskeyButton" type="button">Add passkey on this device</button>
+                <details class="passkey-manager">
+                    <summary>Manage passkeys</summary>
+                    <div class="passkey-list" id="passkeyList"></div>
+                </details>
+                <p class="passkey-status" id="passkeyStatus" role="status" aria-live="polite"></p>
+            </div>
 
             <div class="metrics-grid" id="metricsGrid"></div>
 
@@ -121,6 +130,7 @@
             <footer class="dashboard-footer">
                 <span id="reportPeriod"></span>
                 <span>Visitor counts are approximate and based on browser storage.</span>
+                <span>Sign-in expires after 8 hours. Sign out when finished.</span>
             </footer>
         </section>
     </main>

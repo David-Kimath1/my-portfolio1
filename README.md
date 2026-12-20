@@ -4,7 +4,7 @@ My portfolio showcasing my skills and services
 
 The public portfolio submits contact forms to `/api/contact` and analytics events to `/api/analytics`. These Vercel functions validate requests and forward them to the Google Apps Script web app using a server-only token. The Apps Script deployment must remain accessible to anyone so Vercel can call it, but its source requires the token for all POST actions and returns no private data from GET requests.
 
-The private analytics API is `POST /api/admin/analytics`. It requires HTTP Basic authentication and forwards analytics reads to Apps Script.
+The portfolio's private analytics API is `POST /api/admin/analytics`. The separate dashboard uses passkeys with a recovery-password fallback and signed, HTTP-only sessions.
 
 Before deploying, configure these Vercel environment variables for Production (and Preview if needed):
 
@@ -15,20 +15,30 @@ Before deploying, configure these Vercel environment variables for Production (a
 
 Do not put secrets in frontend code or commit them. To generate a token locally, run `openssl rand -hex 32` in a terminal; do not send it in chat.
 
-Add the same token in Apps Script under **Project Settings → Script Properties** with the name `ANALYTICS_ADMIN_TOKEN`. Copy [`apps-script/Code.gs`](./apps-script/Code.gs) into the existing Apps Script project and retain its spreadsheet IDs and other Script Properties. For the initial security migration, publish the Vercel update first, then immediately edit the existing Apps Script deployment to publish the protected source. For later tracking changes, publish the updated Apps Script source before deploying frontend events that use the new actions. Keep the existing URL, execute as the owner, and leave access set to anyone; the source enforces authorization. Run `authorizeEmailSending` only if email authorization is needed.
+Add the same token in Apps Script under **Project Settings → Script Properties** with the name `ANALYTICS_ADMIN_TOKEN`. Copy [`apps-script/Code.gs`](./apps-script/Code.gs) into the existing Apps Script project and retain its spreadsheet IDs and other Script Properties. For later tracking or authentication changes, publish the updated Apps Script source before deploying Vercel code that calls its new actions. Keep the existing URL, execute as the owner, and leave access set to anyone; the source enforces authorization. Run `authorizeEmailSending` only if email authorization is needed.
 
 ## Separate analytics dashboard
 
-The private dashboard lives in `analytics-dashboard/` and can be deployed as a second Vercel project using the same GitHub repository. Set its **Root Directory** to `analytics-dashboard`, then add the same `APPS_SCRIPT_URL`, `ANALYTICS_ADMIN_TOKEN`, `ANALYTICS_DASHBOARD_USER`, and `ANALYTICS_DASHBOARD_PASSWORD` environment variables. Its API requires the dashboard credentials and reads only aggregate analytics through Apps Script.
+The private dashboard lives in `analytics-dashboard/` and is a separate Vercel project using the same GitHub repository. Set its **Root Directory** to `analytics-dashboard`; the project's build configuration bundles the passkey browser library and includes the API functions.
+
+Configure these Production environment variables in the dashboard project:
+
+- `APPS_SCRIPT_URL` and `ANALYTICS_ADMIN_TOKEN` — copy the current values from the portfolio Vercel project.
+- `ANALYTICS_DASHBOARD_USER` and `ANALYTICS_DASHBOARD_PASSWORD` — recovery credentials. The username must not contain a colon; use a unique password of at least 16 characters.
+- `ANALYTICS_SESSION_SECRET` — a random secret of at least 32 characters. Generate one locally with `openssl rand -hex 32`.
+- `WEBAUTHN_RP_ID` — the dashboard's production hostname only, without `https://` or a path.
+- `WEBAUTHN_ORIGIN` — the exact production origin, including `https://` and no trailing path.
+
+For the current production URL, use `my-portfolio1-analytics-dashboard.vercel.app` as `WEBAUTHN_RP_ID` and `https://my-portfolio1-analytics-dashboard.vercel.app` as `WEBAUTHN_ORIGIN`. If the production domain changes, update both values and redeploy.
 
 ### How it works
 
 The portfolio records page views, sessions, referrers, devices, browsers, section visits, outbound-link clicks, CV clicks, and successfully saved contact submissions. The browser sends these events to the portfolio's `/api/analytics` endpoint; the Vercel function validates them and uses the private token to write them to the Apps Script analytics spreadsheet. Contact contents and email addresses are not included in analytics events.
 
-The separate dashboard asks for the portfolio URL only as a report label; it does not scrape the site. When you sign in, its API uses the dashboard username and password to authorize the request, then fetches an aggregate report from Apps Script. Credentials are kept in page memory, not browser storage. The dashboard offers 7-, 30-, and 90-day reports, CSV download, and **Save as PDF** through the browser print dialog. CV-click and contact-conversion counts begin when the tracking update is live; older records are not backfilled.
+The dashboard asks for the portfolio URL only as a report label; it does not scrape the site. Its API accepts analytics reads only with a valid signed session. Passkey challenges and credential public keys are stored in Apps Script Script Properties through the private token; biometric data never leaves the device. Recovery sign-in is limited to five failed attempts per 15 minutes. Sessions expire after eight hours. The dashboard offers 7-, 30-, and 90-day reports, CSV download, and **Save as PDF** through the browser print dialog. CV-click and contact-conversion counts begin when the tracking update is live; older records are not backfilled.
 
-### Sign in and reset a forgotten password
+### Sign in with a passkey
 
-After deploying the dashboard project, open its Vercel URL and enter the values configured in that dashboard project's `ANALYTICS_DASHBOARD_USER` and `ANALYTICS_DASHBOARD_PASSWORD` environment variables. Enter your portfolio's HTTPS URL as the report label.
+Open the dashboard's Vercel URL, enter the portfolio's HTTPS URL as the report label, then choose **Sign in with passkey**. Your device may ask for a fingerprint, face recognition, or screen-lock PIN. The biometric check happens locally; the site receives only a cryptographic proof. After signing in, use **Add passkey on this device** to register the device. You can add or remove passkeys under **Manage passkeys**.
 
-There is no email-based password reset. If you forget the login, open **Vercel → analytics dashboard project → Settings → Environment Variables**, set a new `ANALYTICS_DASHBOARD_USER` and a unique `ANALYTICS_DASHBOARD_PASSWORD` of at least 16 characters, save, and redeploy the dashboard. The dashboard's environment variables are separate from the portfolio project's variables; changing the portfolio project alone will not reset dashboard access. Never share either password in chat.
+If a device has no registered passkey, use **Use recovery password**. The dashboard never lets an unregistered device in without authentication. If you forget the recovery login, replace `ANALYTICS_DASHBOARD_USER` and `ANALYTICS_DASHBOARD_PASSWORD` in **Vercel → analytics dashboard project → Settings → Environment Variables**, then redeploy. Sign in with recovery and register a new passkey. These variables are separate from the portfolio project's environment; never share credentials in chat.

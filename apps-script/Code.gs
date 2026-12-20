@@ -57,7 +57,13 @@ function doPost(e) {
       "trackOutbound",
       "trackSectionView",
       "trackCvClick",
-      "trackContactSubmission"
+      "trackContactSubmission",
+      "getDashboardPasskeys",
+      "saveDashboardPasskey",
+      "deleteDashboardPasskey",
+      "createDashboardChallenge",
+      "consumeDashboardChallenge",
+      "recordDashboardRecoveryAttempt"
     ]);
     if (!protectedActions.has(data.action)) {
       return output({ error: "Unknown action." }, "json");
@@ -75,6 +81,18 @@ function doPost(e) {
         return handleDeleteMessage(data);
       case "getAnalytics":
         return getAnalyticsData(data);
+      case "getDashboardPasskeys":
+        return getDashboardPasskeys();
+      case "saveDashboardPasskey":
+        return saveDashboardPasskey(data);
+      case "deleteDashboardPasskey":
+        return deleteDashboardPasskey(data);
+      case "createDashboardChallenge":
+        return createDashboardChallenge(data);
+      case "consumeDashboardChallenge":
+        return consumeDashboardChallenge(data);
+      case "recordDashboardRecoveryAttempt":
+        return recordDashboardRecoveryAttempt(data);
       case "getMessages":
         return getMessagesData();
       case "trackPageView":
@@ -116,6 +134,250 @@ function output(data, type = "text") {
   return ContentService
     .createTextOutput(outputData)
     .setMimeType(type === "json" ? ContentService.MimeType.JSON : ContentService.MimeType.TEXT);
+}
+
+function getDashboardPasskeys() {
+  try {
+    const stored = PropertiesService.getScriptProperties().getProperty("ANALYTICS_DASHBOARD_PASSKEYS") || "[]";
+    const passkeys = JSON.parse(stored);
+    if (!Array.isArray(passkeys)) throw new Error("Stored dashboard passkeys are invalid.");
+    return output({ passkeys: passkeys }, "json");
+  } catch (error) {
+    console.error("getDashboardPasskeys error:", error);
+    return output({ error: "Dashboard passkeys could not be read." }, "json");
+  }
+}
+
+function saveDashboardPasskey(data) {
+  let passkey;
+  try {
+    passkey = JSON.parse(data.passkey || "");
+  } catch (error) {
+    return output({ error: "Invalid dashboard passkey data." }, "json");
+  }
+  if (!isValidDashboardPasskey(passkey)) {
+    return output({ error: "Invalid dashboard passkey data." }, "json");
+  }
+
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    lock.waitLock(5000);
+    locked = true;
+    const properties = PropertiesService.getScriptProperties();
+    const stored = properties.getProperty("ANALYTICS_DASHBOARD_PASSKEYS") || "[]";
+    const passkeys = JSON.parse(stored);
+    if (!Array.isArray(passkeys)) throw new Error("Stored dashboard passkeys are invalid.");
+    const existingIndex = passkeys.findIndex(function (item) { return item.id === passkey.id; });
+    if (existingIndex < 0 && passkeys.length >= 10) {
+      return output({ error: "The dashboard already has the maximum number of passkeys." }, "json");
+    }
+
+    const savedPasskey = {
+      id: passkey.id,
+      publicKey: passkey.publicKey,
+      counter: passkey.counter,
+      transports: passkey.transports,
+      label: passkey.label,
+      createdAt: existingIndex < 0 ? new Date().toISOString() : passkeys[existingIndex].createdAt
+    };
+    if (existingIndex < 0) passkeys.push(savedPasskey);
+    else passkeys[existingIndex] = savedPasskey;
+
+    const serialized = JSON.stringify(passkeys);
+    if (serialized.length > 8000) {
+      return output({ error: "Dashboard passkey storage is full." }, "json");
+    }
+    properties.setProperty("ANALYTICS_DASHBOARD_PASSKEYS", serialized);
+    return output({ success: true }, "json");
+  } catch (error) {
+    console.error("saveDashboardPasskey error:", error);
+    return output({ error: "Dashboard passkey could not be saved." }, "json");
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function deleteDashboardPasskey(data) {
+  if (typeof data.id !== "string" || !/^[A-Za-z0-9_-]{20,1024}$/.test(data.id)) {
+    return output({ error: "Invalid dashboard passkey ID." }, "json");
+  }
+
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    lock.waitLock(5000);
+    locked = true;
+    const properties = PropertiesService.getScriptProperties();
+    const stored = properties.getProperty("ANALYTICS_DASHBOARD_PASSKEYS") || "[]";
+    const passkeys = JSON.parse(stored);
+    if (!Array.isArray(passkeys)) throw new Error("Stored dashboard passkeys are invalid.");
+    const updated = passkeys.filter(function (item) { return item.id !== data.id; });
+    if (updated.length === passkeys.length) {
+      return output({ error: "Dashboard passkey was not found." }, "json");
+    }
+    properties.setProperty("ANALYTICS_DASHBOARD_PASSKEYS", JSON.stringify(updated));
+    return output({ success: true }, "json");
+  } catch (error) {
+    console.error("deleteDashboardPasskey error:", error);
+    return output({ error: "Dashboard passkey could not be deleted." }, "json");
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function createDashboardChallenge(data) {
+  if (
+    typeof data.challengeId !== "string" ||
+    !/^[A-Za-z0-9_-]{20,80}$/.test(data.challengeId) ||
+    typeof data.challenge !== "string" ||
+    !/^[A-Za-z0-9_-]{20,200}$/.test(data.challenge) ||
+    !["authentication", "registration"].includes(data.purpose)
+  ) {
+    return output({ error: "Invalid dashboard authentication challenge." }, "json");
+  }
+
+  const prefix = "ANALYTICS_AUTH_CHALLENGE_";
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    lock.waitLock(5000);
+    locked = true;
+    const properties = PropertiesService.getScriptProperties();
+    const allProperties = properties.getProperties();
+    const activeKeys = [];
+    Object.keys(allProperties).forEach(function (key) {
+      if (!key.startsWith(prefix)) return;
+      let challenge;
+      try {
+        challenge = JSON.parse(allProperties[key]);
+      } catch (error) {
+        properties.deleteProperty(key);
+        return;
+      }
+      if (!challenge.createdAt || Date.now() - challenge.createdAt > 5 * 60 * 1000) {
+        properties.deleteProperty(key);
+        return;
+      }
+      activeKeys.push(key);
+    });
+    if (activeKeys.length >= 50) {
+      return output({ error: "Too many pending dashboard sign-ins. Try again shortly." }, "json");
+    }
+
+    properties.setProperty(prefix + data.challengeId, JSON.stringify({
+      challenge: data.challenge,
+      purpose: data.purpose,
+      createdAt: Date.now()
+    }));
+    return output({ success: true }, "json");
+  } catch (error) {
+    console.error("createDashboardChallenge error:", error);
+    return output({ error: "Dashboard authentication could not be started." }, "json");
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function consumeDashboardChallenge(data) {
+  if (
+    typeof data.challengeId !== "string" ||
+    !/^[A-Za-z0-9_-]{20,80}$/.test(data.challengeId) ||
+    !["authentication", "registration"].includes(data.purpose)
+  ) {
+    return output({ error: "Invalid dashboard authentication challenge." }, "json");
+  }
+
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    lock.waitLock(5000);
+    locked = true;
+    const properties = PropertiesService.getScriptProperties();
+    const key = "ANALYTICS_AUTH_CHALLENGE_" + data.challengeId;
+    const stored = properties.getProperty(key);
+    properties.deleteProperty(key);
+    if (!stored) return output({ error: "Dashboard authentication challenge expired." }, "json");
+
+    const challenge = JSON.parse(stored);
+    if (
+      challenge.purpose !== data.purpose ||
+      !challenge.createdAt ||
+      Date.now() - challenge.createdAt > 5 * 60 * 1000
+    ) {
+      return output({ error: "Dashboard authentication challenge expired." }, "json");
+    }
+    return output({ challenge: challenge.challenge }, "json");
+  } catch (error) {
+    console.error("consumeDashboardChallenge error:", error);
+    return output({ error: "Dashboard authentication challenge could not be checked." }, "json");
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function recordDashboardRecoveryAttempt(data) {
+  if (data.success !== true && data.success !== false && data.success !== "true" && data.success !== "false") {
+    return output({ error: "Invalid recovery attempt." }, "json");
+  }
+
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    lock.waitLock(5000);
+    locked = true;
+    const properties = PropertiesService.getScriptProperties();
+    const key = "ANALYTICS_DASHBOARD_RECOVERY_FAILURES";
+    const stored = properties.getProperty(key);
+    const state = stored ? JSON.parse(stored) : null;
+    const now = Date.now();
+    const windowMs = 15 * 60 * 1000;
+    const stillInWindow = state && now - state.windowStartedAt < windowMs;
+    if (stillInWindow && state.count >= 5) {
+      return output({
+        locked: true,
+        retryAfter: Math.ceil((windowMs - (now - state.windowStartedAt)) / 1000)
+      }, "json");
+    }
+
+    if (data.success === true || data.success === "true") {
+      properties.deleteProperty(key);
+      return output({ locked: false }, "json");
+    }
+
+    const count = stillInWindow ? state.count + 1 : 1;
+    properties.setProperty(key, JSON.stringify({
+      count: count,
+      windowStartedAt: stillInWindow ? state.windowStartedAt : now
+    }));
+    return output({
+      locked: count >= 5,
+      retryAfter: count >= 5 ? Math.ceil(windowMs / 1000) : 0
+    }, "json");
+  } catch (error) {
+    console.error("recordDashboardRecoveryAttempt error:", error);
+    return output({ error: "Recovery sign-in could not be checked." }, "json");
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function isValidDashboardPasskey(passkey) {
+  const allowedTransports = new Set(["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"]);
+  return Boolean(
+    passkey &&
+    typeof passkey.id === "string" &&
+    /^[A-Za-z0-9_-]{20,1024}$/.test(passkey.id) &&
+    typeof passkey.publicKey === "string" &&
+    /^[A-Za-z0-9_-]{20,4096}$/.test(passkey.publicKey) &&
+    Number.isSafeInteger(passkey.counter) &&
+    passkey.counter >= 0 &&
+    Array.isArray(passkey.transports) &&
+    passkey.transports.length <= 8 &&
+    passkey.transports.every(function (transport) { return allowedTransports.has(transport); }) &&
+    typeof passkey.label === "string" &&
+    passkey.label.length <= 80
+  );
 }
 
 function getSpreadsheet(key) {

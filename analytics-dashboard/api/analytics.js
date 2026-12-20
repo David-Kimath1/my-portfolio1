@@ -1,36 +1,11 @@
-const crypto = require("node:crypto");
+const { callAppsScript, getAppsScriptUrl } = require("../lib/apps-script");
+const { getAuthConfiguration, getSession, hasExpectedOrigin } = require("../lib/session");
 
 function respond(res, statusCode, payload) {
     res.statusCode = statusCode;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
     res.end(JSON.stringify(payload));
-}
-
-function timingSafeEqual(left, right) {
-    const leftBuffer = Buffer.from(left);
-    const rightBuffer = Buffer.from(right);
-    return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer);
-}
-
-function hasValidCredentials(req, expectedUser, expectedPassword) {
-    const header = req.headers?.authorization;
-    if (typeof header !== "string") return false;
-    const match = /^Basic\s+([A-Za-z0-9+/]+={0,2})$/i.exec(header);
-    if (!match) return false;
-
-    let decoded;
-    try {
-        decoded = Buffer.from(match[1], "base64").toString("utf8");
-    } catch {
-        return false;
-    }
-
-    const separator = decoded.indexOf(":");
-    if (separator < 0) return false;
-    const userMatches = timingSafeEqual(decoded.slice(0, separator), expectedUser);
-    const passwordMatches = timingSafeEqual(decoded.slice(separator + 1), expectedPassword);
-    return userMatches && passwordMatches;
 }
 
 function parseDateRange(body) {
@@ -67,65 +42,29 @@ module.exports = async function dashboardAnalyticsHandler(req, res) {
         return respond(res, 405, { message: "Method not allowed." });
     }
 
-    const username = process.env.ANALYTICS_DASHBOARD_USER;
-    const password = process.env.ANALYTICS_DASHBOARD_PASSWORD;
-    if (!username || username.includes(":") || !password || password.length < 16) {
-        console.error("Dashboard API is missing valid authentication configuration.");
-        return respond(res, 500, { message: "Analytics access is not configured." });
-    }
-    if (!hasValidCredentials(req, username, password)) {
-        res.setHeader("WWW-Authenticate", 'Basic realm="Portfolio Analytics", charset="UTF-8"');
-        return respond(res, 401, { message: "Authentication required." });
-    }
-
-    const appsScriptUrl = process.env.APPS_SCRIPT_URL;
-    const adminToken = process.env.ANALYTICS_ADMIN_TOKEN;
-    if (!appsScriptUrl || !adminToken || adminToken.length < 32) {
-        console.error("Dashboard API is missing server-side Apps Script configuration.");
-        return respond(res, 500, { message: "Analytics access is not configured." });
-    }
-
-    let parsedUrl;
-    try {
-        parsedUrl = new URL(appsScriptUrl);
-    } catch {
-        parsedUrl = null;
-    }
+    const config = getAuthConfiguration();
     if (
-        !parsedUrl ||
-        parsedUrl.protocol !== "https:" ||
-        parsedUrl.hostname !== "script.google.com" ||
-        !/^\/macros\/s\/[^/]+\/exec\/?$/.test(parsedUrl.pathname)
+        !config ||
+        !process.env.ANALYTICS_ADMIN_TOKEN ||
+        process.env.ANALYTICS_ADMIN_TOKEN.length < 32 ||
+        !getAppsScriptUrl()
     ) {
-        console.error("Dashboard API has an invalid APPS_SCRIPT_URL configuration.");
+        console.error("Dashboard API is missing valid authentication or Apps Script configuration.");
         return respond(res, 500, { message: "Analytics access is not configured." });
+    }
+    if (!hasExpectedOrigin(req, config)) {
+        return respond(res, 403, { message: "Requests must come from the dashboard." });
+    }
+    if (!getSession(req, config)) {
+        return respond(res, 401, { message: "Authentication required." });
     }
 
     const dateRange = parseDateRange(req.body);
     if (!dateRange) return respond(res, 400, { message: "Invalid date range." });
 
-    const payload = new URLSearchParams({
-        action: "getAnalytics",
-        adminToken,
-        ...dateRange
-    });
     try {
-        const upstreamResponse = await fetch(parsedUrl.toString(), {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-            body: payload.toString(),
-            redirect: "follow"
-        });
-        const responseText = await upstreamResponse.text();
-        let analytics;
-        try {
-            analytics = JSON.parse(responseText);
-        } catch {
-            console.error("Apps Script returned a non-JSON analytics response.");
-            return respond(res, 502, { message: "Analytics returned an invalid response." });
-        }
-
-        if (!upstreamResponse.ok || !analytics || typeof analytics !== "object" || analytics.error) {
+        const analytics = await callAppsScript("getAnalytics", dateRange);
+        if (!analytics || typeof analytics !== "object" || !analytics.summary) {
             console.error("Apps Script did not return dashboard analytics.");
             return respond(res, 502, { message: "Analytics could not be loaded." });
         }

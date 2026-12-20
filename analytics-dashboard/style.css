@@ -136,14 +136,14 @@ button { cursor: pointer; }
     box-shadow: 0 0 0 3px rgba(103, 183, 255, 0.13);
 }
 
-.credential-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 5px;
-}
-
-.credential-row > div { display: grid; gap: 8px; }
+.recovery-panel, .login-help { padding-top: 9px; border-top: 1px solid var(--line); }
+.recovery-panel summary, .login-help summary { color: #b7c8db; font-size: 11px; cursor: pointer; }
+.recovery-form { display: grid; gap: 9px; margin-top: 13px; }
+.recovery-form label { margin-top: 3px; }
+.recovery-panel .button { margin-top: 3px; }
+.login-help { margin-top: 4px; }
+.login-help p { margin: 9px 0 0; color: #8292a8; font-size: 11px; line-height: 1.6; }
+.login-help code { color: #b9e8ff; overflow-wrap: anywhere; }
 
 .button {
     display: inline-flex;
@@ -185,10 +185,6 @@ button { cursor: pointer; }
 
 .connect-status[data-state="error"], .dashboard-status[data-state="error"] { color: var(--danger); }
 .privacy-note { margin: 0; color: #8292a8; font-size: 11px; line-height: 1.5; }
-.login-help { padding-top: 9px; border-top: 1px solid var(--line); }
-.login-help summary { color: #b7c8db; font-size: 11px; cursor: pointer; }
-.login-help p { margin: 9px 0 0; color: #8292a8; font-size: 11px; line-height: 1.6; }
-.login-help code { color: #b9e8ff; overflow-wrap: anywhere; }
 
 .dashboard-heading {
     display: flex;
@@ -202,6 +198,20 @@ button { cursor: pointer; }
 .site-label { margin: 9px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .toolbar { flex-wrap: wrap; justify-content: end; gap: 9px; }
 .toolbar select { width: auto; min-width: 145px; min-height: 40px; }
+.passkey-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: -4px 0 14px;
+}
+.passkey-manager { color: var(--muted); font-size: 12px; }
+.passkey-manager summary { cursor: pointer; }
+.passkey-list { display: grid; gap: 8px; min-width: 220px; margin-top: 10px; }
+.passkey-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.passkey-row .button { min-height: 30px; padding: 0 10px; font-size: 11px; }
+.passkey-status { flex: 1 1 100%; margin: 0; color: var(--muted); font-size: 11px; }
+.passkey-status[data-state="error"] { color: var(--danger); }
 
 .metrics-grid {
     display: grid;
@@ -269,7 +279,7 @@ button { cursor: pointer; }
     .app-shell { width: min(100% - 24px, 1180px); padding-top: 14px; }
     .connect-panel { padding: 24px 18px; border-radius: 20px; }
     .connect-form { padding: 16px; }
-    .credential-row, .metrics-grid, .breakdown-grid { grid-template-columns: 1fr; }
+    .metrics-grid, .breakdown-grid { grid-template-columns: 1fr; }
     .dashboard-heading { margin-top: 28px; }
     .toolbar { width: 100%; }
     .toolbar select { flex: 1 1 100%; }

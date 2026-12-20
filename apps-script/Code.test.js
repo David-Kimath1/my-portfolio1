@@ -124,3 +124,93 @@ test("analytics report aggregates visits, conversions and breakdowns for the sel
     assert.equal(report.cvLinks.find((item) => item.label === "/assets/cv.pdf").count, 1);
     assert.equal(appsScript.analyticsDateKey("Tue Dec 01 2026"), "2026-12-01");
 });
+
+test("dashboard passkey records and one-time challenges require the admin token", () => {
+    const storedProperties = new Map([["ANALYTICS_ADMIN_TOKEN", "a".repeat(64)]]);
+    const properties = {
+        getProperty: (name) => storedProperties.get(name) || null,
+        setProperty: (name, value) => storedProperties.set(name, value),
+        deleteProperty: (name) => storedProperties.delete(name),
+        getProperties: () => Object.fromEntries(storedProperties)
+    };
+    const appsScript = loadAppsScript({
+        PropertiesService: { getScriptProperties: () => properties },
+        LockService: {
+            getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+        }
+    });
+    const post = (action, data = {}, adminToken = "a".repeat(64)) => appsScript.doPost({
+        parameter: {},
+        postData: {
+            type: "application/json",
+            contents: JSON.stringify({ action, adminToken, ...data })
+        }
+    });
+
+    assert.deepEqual(JSON.parse(post("getDashboardPasskeys", {}, "").text), { error: "Unauthorized." });
+    const passkey = {
+        id: "credential_id_123456789",
+        publicKey: "public_key_base64url_123456",
+        counter: 0,
+        transports: ["internal"],
+        label: "Laptop"
+    };
+    assert.deepEqual(
+        JSON.parse(post("saveDashboardPasskey", { passkey: JSON.stringify(passkey) }).text),
+        { success: true }
+    );
+    assert.equal(JSON.parse(post("getDashboardPasskeys").text).passkeys[0].label, "Laptop");
+
+    const challenge = {
+        challengeId: "challenge_id_123456789012345",
+        challenge: "challenge_value_123456789012345",
+        purpose: "authentication"
+    };
+    assert.deepEqual(JSON.parse(post("createDashboardChallenge", challenge).text), { success: true });
+    assert.equal(
+        JSON.parse(post("consumeDashboardChallenge", challenge).text).challenge,
+        challenge.challenge
+    );
+    assert.match(
+        JSON.parse(post("consumeDashboardChallenge", challenge).text).error,
+        /expired/
+    );
+    assert.deepEqual(
+        JSON.parse(post("deleteDashboardPasskey", { id: passkey.id }).text),
+        { success: true }
+    );
+    assert.deepEqual(JSON.parse(post("getDashboardPasskeys").text), { passkeys: [] });
+});
+
+test("recovery password attempts are limited and a successful login clears failures", () => {
+    const storedProperties = new Map([["ANALYTICS_ADMIN_TOKEN", "a".repeat(64)]]);
+    const properties = {
+        getProperty: (name) => storedProperties.get(name) || null,
+        setProperty: (name, value) => storedProperties.set(name, value),
+        deleteProperty: (name) => storedProperties.delete(name),
+        getProperties: () => Object.fromEntries(storedProperties)
+    };
+    const appsScript = loadAppsScript({
+        PropertiesService: { getScriptProperties: () => properties },
+        LockService: {
+            getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+        }
+    });
+    const post = (success) => appsScript.doPost({
+        parameter: {},
+        postData: {
+            type: "application/json",
+            contents: JSON.stringify({ action: "recordDashboardRecoveryAttempt", adminToken: "a".repeat(64), success })
+        }
+    });
+
+    for (let attempt = 0; attempt < 4; attempt++) {
+        assert.equal(JSON.parse(post(false).text).locked, false);
+    }
+    assert.equal(JSON.parse(post(false).text).locked, true);
+    assert.equal(JSON.parse(post(true).text).locked, true);
+
+    storedProperties.delete("ANALYTICS_DASHBOARD_RECOVERY_FAILURES");
+    assert.equal(JSON.parse(post(true).text).locked, false);
+    assert.equal(storedProperties.has("ANALYTICS_DASHBOARD_RECOVERY_FAILURES"), false);
+});

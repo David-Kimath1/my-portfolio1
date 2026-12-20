@@ -1,17 +1,23 @@
 const assert = require("node:assert/strict");
 const { afterEach, test } = require("node:test");
 const analyticsHandler = require("../api/analytics.js");
+const { SESSION_COOKIE, createSessionToken, getAuthConfiguration } = require("../lib/session.js");
 
 const originalEnv = {
     appsScriptUrl: process.env.APPS_SCRIPT_URL,
     adminToken: process.env.ANALYTICS_ADMIN_TOKEN,
     username: process.env.ANALYTICS_DASHBOARD_USER,
-    password: process.env.ANALYTICS_DASHBOARD_PASSWORD
+    password: process.env.ANALYTICS_DASHBOARD_PASSWORD,
+    sessionSecret: process.env.ANALYTICS_SESSION_SECRET,
+    rpId: process.env.WEBAUTHN_RP_ID,
+    origin: process.env.WEBAUTHN_ORIGIN
 };
 const originalFetch = global.fetch;
 const testAdminToken = "d".repeat(64);
 const testUsername = "portfolio-owner";
 const testPassword = "correct horse battery staple";
+const testSessionSecret = "session-secret-".repeat(4);
+const testOrigin = "https://my-portfolio1-analytics-dashboard.vercel.app";
 
 function createResponse() {
     return {
@@ -32,10 +38,16 @@ function configure() {
     process.env.ANALYTICS_ADMIN_TOKEN = testAdminToken;
     process.env.ANALYTICS_DASHBOARD_USER = testUsername;
     process.env.ANALYTICS_DASHBOARD_PASSWORD = testPassword;
+    process.env.ANALYTICS_SESSION_SECRET = testSessionSecret;
+    process.env.WEBAUTHN_RP_ID = "my-portfolio1-analytics-dashboard.vercel.app";
+    process.env.WEBAUTHN_ORIGIN = testOrigin;
 }
 
-function basicAuth(username, password) {
-    return `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
+function authenticatedHeaders() {
+    return {
+        origin: testOrigin,
+        cookie: `${SESSION_COOKIE}=${createSessionToken("passkey", getAuthConfiguration())}`
+    };
 }
 
 afterEach(() => {
@@ -43,7 +55,10 @@ afterEach(() => {
         ["APPS_SCRIPT_URL", originalEnv.appsScriptUrl],
         ["ANALYTICS_ADMIN_TOKEN", originalEnv.adminToken],
         ["ANALYTICS_DASHBOARD_USER", originalEnv.username],
-        ["ANALYTICS_DASHBOARD_PASSWORD", originalEnv.password]
+        ["ANALYTICS_DASHBOARD_PASSWORD", originalEnv.password],
+        ["ANALYTICS_SESSION_SECRET", originalEnv.sessionSecret],
+        ["WEBAUTHN_RP_ID", originalEnv.rpId],
+        ["WEBAUTHN_ORIGIN", originalEnv.origin]
     ];
     for (const [name, value] of variables) {
         if (value === undefined) delete process.env[name];
@@ -52,17 +67,32 @@ afterEach(() => {
     global.fetch = originalFetch;
 });
 
-test("requires valid dashboard credentials", async () => {
+test("requires a signed session even if a Basic credential header is provided", async () => {
     configure();
     global.fetch = async () => {
         throw new Error("Unauthenticated requests must not reach Apps Script");
     };
     const response = createResponse();
 
-    await analyticsHandler({ method: "POST", headers: {}, body: {} }, response);
+    await analyticsHandler({
+        method: "POST",
+        headers: { origin: testOrigin, authorization: "Basic dXNlcjpwYXNzd29yZA==" },
+        body: {}
+    }, response);
 
     assert.equal(response.statusCode, 401);
-    assert.match(response.headers["WWW-Authenticate"], /^Basic/);
+});
+
+test("rejects cross-origin analytics requests", async () => {
+    configure();
+    global.fetch = async () => {
+        throw new Error("Cross-origin requests must not reach Apps Script");
+    };
+    const response = createResponse();
+
+    await analyticsHandler({ method: "POST", headers: { origin: "https://attacker.example" }, body: {} }, response);
+
+    assert.equal(response.statusCode, 403);
 });
 
 test("forwards the authenticated date range to Apps Script", async () => {
@@ -91,7 +121,7 @@ test("forwards the authenticated date range to Apps Script", async () => {
 
     await analyticsHandler({
         method: "POST",
-        headers: { authorization: basicAuth(testUsername, testPassword) },
+        headers: authenticatedHeaders(),
         body: JSON.stringify({ from: "2026-12-01", to: "2026-12-30" })
     }, response);
 
@@ -112,7 +142,7 @@ test("rejects invalid date ranges without contacting Apps Script", async () => {
 
     await analyticsHandler({
         method: "POST",
-        headers: { authorization: basicAuth(testUsername, testPassword) },
+        headers: authenticatedHeaders(),
         body: JSON.stringify({ from: "2026-02-31", to: "2026-03-01" })
     }, response);
 
@@ -128,7 +158,7 @@ test("rejects date ranges longer than one year", async () => {
 
     await analyticsHandler({
         method: "POST",
-        headers: { authorization: basicAuth(testUsername, testPassword) },
+        headers: authenticatedHeaders(),
         body: JSON.stringify({ from: "2025-01-01", to: "2026-01-02" })
     }, response);
 
