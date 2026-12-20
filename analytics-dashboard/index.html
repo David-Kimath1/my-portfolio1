@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0b1220">
+    <title>Portfolio Analytics</title>
+    <link rel="stylesheet" href="./style.css">
+    <script src="./dashboard.js" defer></script>
+</head>
+<body>
+    <main class="app-shell">
+        <header class="topbar">
+            <a class="brand" href="./" aria-label="Portfolio analytics home">
+                <span class="brand-mark">DK</span>
+                <span>Portfolio <strong>Analytics</strong></span>
+            </a>
+            <button class="button button-quiet" id="signOutButton" type="button" hidden>Sign out</button>
+        </header>
+
+        <section class="connect-panel" id="connectPanel" aria-labelledby="connectTitle">
+            <div class="connect-copy">
+                <p class="eyebrow">PRIVATE DASHBOARD</p>
+                <h1 id="connectTitle">See how your portfolio is performing.</h1>
+                <p>Connect to the analytics already collected by your portfolio. Your website URL labels this report; it does not scrape or discover visitor history.</p>
+            </div>
+            <form id="connectForm" class="connect-form">
+                <label for="portfolioUrl">Portfolio website URL</label>
+                <input id="portfolioUrl" name="portfolioUrl" type="url" placeholder="https://your-portfolio.example" autocomplete="url" required>
+                <div class="credential-row">
+                    <div>
+                        <label for="username">Dashboard username</label>
+                        <input id="username" name="username" type="text" autocomplete="username" required>
+                    </div>
+                    <div>
+                        <label for="password">Dashboard password</label>
+                        <input id="password" name="password" type="password" autocomplete="current-password" required>
+                    </div>
+                </div>
+                <button class="button button-primary" type="submit" id="connectButton">Connect dashboard</button>
+                <p class="connect-status" id="connectStatus" role="status" aria-live="polite"></p>
+                <p class="privacy-note">Credentials stay in memory for this page session and are sent only to this dashboard over HTTPS.</p>
+            </form>
+        </section>
+
+        <section class="dashboard" id="dashboard" hidden aria-labelledby="dashboardTitle">
+            <div class="dashboard-heading">
+                <div>
+                    <p class="eyebrow">YOUR PORTFOLIO</p>
+                    <h1 id="dashboardTitle">Analytics overview</h1>
+                    <p class="site-label" id="siteLabel"></p>
+                </div>
+                <div class="toolbar">
+                    <label class="sr-only" for="dateRange">Date range</label>
+                    <select id="dateRange">
+                        <option value="7">Last 7 days</option>
+                        <option value="30" selected>Last 30 days</option>
+                        <option value="90">Last 90 days</option>
+                    </select>
+                    <button class="button button-secondary" id="exportCsvButton" type="button">Download CSV</button>
+                    <button class="button button-secondary" id="exportPdfButton" type="button">Save as PDF</button>
+                </div>
+            </div>
+
+            <p class="dashboard-status" id="dashboardStatus" role="status" aria-live="polite"></p>
+
+            <div class="metrics-grid" id="metricsGrid"></div>
+
+            <section class="panel trend-panel" aria-labelledby="trendTitle">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="trendTitle">Visits over time</h2>
+                        <p>Sessions and page views by day</p>
+                    </div>
+                    <div class="chart-legend"><span><i class="legend-sessions"></i> Sessions</span><span><i class="legend-views"></i> Page views</span></div>
+                </div>
+                <div class="chart-wrap"><canvas id="trendChart" role="img" aria-label="Sessions and page views over time"></canvas></div>
+                <p class="chart-empty" id="chartEmpty" hidden>No visit data for this date range yet.</p>
+            </section>
+
+            <div class="breakdown-grid">
+                <section class="panel" aria-labelledby="trafficTitle">
+                    <div class="panel-heading"><div><h2 id="trafficTitle">Traffic sources</h2><p>Where visitors came from</p></div></div>
+                    <div class="breakdown-list" id="referrerBreakdown"></div>
+                </section>
+                <section class="panel" aria-labelledby="devicesTitle">
+                    <div class="panel-heading"><div><h2 id="devicesTitle">Devices</h2><p>Device categories</p></div></div>
+                    <div class="breakdown-list" id="deviceBreakdown"></div>
+                </section>
+                <section class="panel" aria-labelledby="browsersTitle">
+                    <div class="panel-heading"><div><h2 id="browsersTitle">Browsers</h2><p>Browser categories</p></div></div>
+                    <div class="breakdown-list" id="browserBreakdown"></div>
+                </section>
+                <section class="panel" aria-labelledby="pagesTitle">
+                    <div class="panel-heading"><div><h2 id="pagesTitle">Popular pages</h2><p>Most viewed portfolio pages</p></div></div>
+                    <div class="breakdown-list" id="pageBreakdown"></div>
+                </section>
+                <section class="panel" aria-labelledby="cvTitle">
+                    <div class="panel-heading"><div><h2 id="cvTitle">CV engagement</h2><p>Clicks to open or download the CV</p></div></div>
+                    <div class="breakdown-list" id="cvBreakdown"></div>
+                </section>
+                <section class="panel" aria-labelledby="contactTitle">
+                    <div class="panel-heading"><div><h2 id="contactTitle">Contact conversions</h2><p>Successful contact form submissions</p></div></div>
+                    <div class="breakdown-list" id="contactBreakdown"></div>
+                </section>
+                <section class="panel" aria-labelledby="outboundTitle">
+                    <div class="panel-heading"><div><h2 id="outboundTitle">External link clicks</h2><p>Links to GitHub and other websites</p></div></div>
+                    <div class="breakdown-list" id="outboundBreakdown"></div>
+                </section>
+                <section class="panel" aria-labelledby="sectionsTitle">
+                    <div class="panel-heading"><div><h2 id="sectionsTitle">Section engagement</h2><p>Portfolio sections visitors reached</p></div></div>
+                    <div class="breakdown-list" id="sectionBreakdown"></div>
+                </section>
+            </div>
+
+            <footer class="dashboard-footer">
+                <span id="reportPeriod"></span>
+                <span>Visitor counts are approximate and based on browser storage.</span>
+            </footer>
+        </section>
+    </main>
+</body>
+</html>

@@ -5,7 +5,7 @@ const { test } = require("node:test");
 
 const source = fs.readFileSync(`${__dirname}/Code.gs`, "utf8");
 
-function loadAppsScript() {
+function loadAppsScript(overrides = {}) {
     const sandbox = {
         console,
         PropertiesService: {
@@ -22,7 +22,8 @@ function loadAppsScript() {
                     return this;
                 }
             })
-        }
+        },
+        ...overrides
     };
     vm.runInNewContext(source, sandbox);
     return sandbox;
@@ -62,4 +63,64 @@ test("Apps Script rejects a mismatched server token", () => {
     });
 
     assert.deepEqual(JSON.parse(response.text), { error: "Unauthorized." });
+});
+
+test("analytics report aggregates visits, conversions and breakdowns for the selected dates", () => {
+    const analyticsRows = [
+        ["Timestamp", "Action", "Visitor ID", "Page", "Device", "Browser", "Referrer", "Screen", "Time", "Section", "URL", "Language", "New Session"],
+        ["2026-12-01T10:00:00.000Z", "trackPageView", "vis_1", "/#home", "mobile", "Chrome", "direct", "", "", "", "", "en-US", true],
+        ["2026-12-01T11:00:00.000Z", "trackPageView", "vis_2", "/#contact", "desktop", "Edge", "https://example.com", "", "", "", "", "en-KE", true],
+        ["2026-12-01T11:05:00.000Z", "trackCvClick", "vis_1", "/", "", "", "", "", "", "", "/assets/cv.pdf", "", false],
+        ["2026-12-01T11:10:00.000Z", "trackContactSubmission", "vis_1", "/", "", "", "", "", "", "", "", "", false],
+        ["2026-12-01T11:12:00.000Z", "trackTimeSpent", "vis_1", "/", "", "", "", "", 60, "", "", "", false],
+        ["2026-12-01T11:15:00.000Z", "trackSectionView", "vis_1", "/", "", "", "", "", "", "contact", "", "", false]
+    ];
+    const dailyRows = [
+        ["Date", "Visitors", "Views"],
+        ["Tue Dec 01 2026", 2, 2]
+    ];
+    const analyticsSheet = { getDataRange: () => ({ getValues: () => analyticsRows }) };
+    const dailySheet = { getDataRange: () => ({ getValues: () => dailyRows }) };
+    const spreadsheet = {
+        getSheetByName: (name) => name === "Daily" ? dailySheet : analyticsSheet
+    };
+    const appsScript = loadAppsScript({
+        PropertiesService: {
+            getScriptProperties: () => ({
+                getProperty: (name) => name === "ANALYTICS_SHEET_ID" ? "sheet-id" : "a".repeat(64)
+            })
+        },
+        SpreadsheetApp: { openById: () => spreadsheet },
+        Session: { getScriptTimeZone: () => "UTC" },
+        Utilities: {
+            formatDate: (date, _timeZone, _format) => date.toISOString().slice(0, 10)
+        }
+    });
+
+    const report = JSON.parse(appsScript.getAnalyticsData({ from: "2026-12-01", to: "2026-12-02" }).text);
+
+    assert.equal(report.dailyVisits.length, 2);
+    assert.deepEqual(report.dailyVisits[1], {
+        date: "2026-12-02",
+        sessions: 0,
+        pageViews: 0,
+        cvClicks: 0,
+        contactSubmissions: 0
+    });
+    assert.deepEqual(report.summary, {
+        sessions: 2,
+        pageViews: 2,
+        uniqueVisitors: 2,
+        cvClicks: 1,
+        cvUniqueVisitors: 1,
+        contactSubmissions: 1,
+        contactUniqueVisitors: 1,
+        averageTimeSpentSeconds: 60
+    });
+    assert.equal(report.devices.find((item) => item.label === "mobile").count, 1);
+    assert.equal(report.browsers.find((item) => item.label === "Chrome").count, 1);
+    assert.equal(report.referrers.find((item) => item.label === "direct").count, 1);
+    assert.equal(report.sections.find((item) => item.label === "contact").count, 1);
+    assert.equal(report.cvLinks.find((item) => item.label === "/assets/cv.pdf").count, 1);
+    assert.equal(appsScript.analyticsDateKey("Tue Dec 01 2026"), "2026-12-01");
 });

@@ -86,6 +86,35 @@ test("rejects invalid event shapes without forwarding them", async () => {
     assert.equal(response.statusCode, 400);
 });
 
+test("accepts private-safe CV and successful-contact events", async () => {
+    configure();
+    const forwarded = [];
+    global.fetch = async (_url, options) => {
+        forwarded.push(new URLSearchParams(options.body));
+        return { ok: true, text: async () => "Success" };
+    };
+
+    for (const action of ["trackCvClick", "trackContactSubmission"]) {
+        const response = createResponse();
+        await analyticsHandler({
+            method: "POST",
+            body: {
+                action,
+                visitorId: "vis_12345_abcd",
+                page: "/",
+                ...(action === "trackCvClick" ? { url: "https://portfolio.example/cv.pdf?download=1" } : {})
+            }
+        }, response);
+        assert.equal(response.statusCode, 202);
+    }
+
+    assert.equal(forwarded[0].get("action"), "trackCvClick");
+    assert.equal(forwarded[0].get("url"), "https://portfolio.example/cv.pdf");
+    assert.equal(forwarded[1].get("action"), "trackContactSubmission");
+    assert.equal(forwarded[1].has("email"), false);
+    assert.equal(forwarded[1].has("message"), false);
+});
+
 test("fails closed when server credentials are missing", async () => {
     process.env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test-deployment/exec";
     delete process.env.ANALYTICS_ADMIN_TOKEN;

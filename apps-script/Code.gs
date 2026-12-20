@@ -55,7 +55,9 @@ function doPost(e) {
       "trackUniqueVisitor",
       "trackTimeSpent",
       "trackOutbound",
-      "trackSectionView"
+      "trackSectionView",
+      "trackCvClick",
+      "trackContactSubmission"
     ]);
     if (!protectedActions.has(data.action)) {
       return output({ error: "Unknown action." }, "json");
@@ -72,7 +74,7 @@ function doPost(e) {
       case "delete":
         return handleDeleteMessage(data);
       case "getAnalytics":
-        return getAnalyticsData();
+        return getAnalyticsData(data);
       case "getMessages":
         return getMessagesData();
       case "trackPageView":
@@ -80,6 +82,8 @@ function doPost(e) {
       case "trackTimeSpent":
       case "trackOutbound":
       case "trackSectionView":
+      case "trackCvClick":
+      case "trackContactSubmission":
         return handleAnalyticsTracking(data);
       default:
         console.log("Unknown action:", data.action);
@@ -414,9 +418,12 @@ function handleAnalyticsTracking(data) {
       sheet = ss.insertSheet("Analytics");
       sheet.appendRow([
         "Timestamp", "Action", "Visitor ID", "Page", "Device",
-        "Browser", "Referrer", "Screen", "Time", "Section", "URL", "Language"
+        "Browser", "Referrer", "Screen", "Time", "Section", "URL", "Language",
+        "New Session"
       ]);
       console.log("Created new Analytics sheet");
+    } else if (sheet.getLastColumn() < 13) {
+      sheet.getRange(1, 13).setValue("New Session");
     }
 
     sheet.appendRow([
@@ -431,7 +438,8 @@ function handleAnalyticsTracking(data) {
       data.timeSpentSeconds || "",
       data.section || "",
       data.url || "",
-      data.language || ""
+      data.language || "",
+      data.isNewSession === true || data.isNewSession === "true"
     ]);
 
     if (data.action === "trackPageView") {
@@ -482,70 +490,190 @@ function updateDailyStats(ss, data) {
   }
 }
 
-function getAnalyticsData() {
+function getAnalyticsData(request) {
   try {
     const ss = getOrCreateSheet("ANALYTICS_SHEET_ID", "Portfolio Analytics");
     const daily = ss.getSheetByName("Daily");
-
-    if (!daily) {
-      console.log("No Daily sheet found");
-      return output({
-        totalVisitors: 0,
-        totalPageViews: 0,
-        todayVisitors: 0,
-        yesterdayVisitors: 0,
-        dailyVisits: [],
-        topPages: [],
-        devices: { mobile: 0, desktop: 0, tablet: 0 }
-      }, "json");
+    const timeZone = Session.getScriptTimeZone();
+    const today = Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd");
+    const defaultFrom = Utilities.formatDate(new Date(Date.now() - 29 * 86400000), timeZone, "yyyy-MM-dd");
+    const from = isValidAnalyticsDate(request?.from) ? request.from : defaultFrom;
+    const to = isValidAnalyticsDate(request?.to) ? request.to : today;
+    const rangeDays = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1;
+    if (from > to || rangeDays > 366) {
+      return output({ error: "Invalid analytics date range." }, "json");
     }
 
-    const data = daily.getDataRange().getValues();
-    let totalVisitors = 0;
-    let totalViews = 0;
-    let todayVisitors = 0;
-    let yesterdayVisitors = 0;
-    const dailyVisits = [];
-    const today = new Date().toDateString();
-    const yesterday = new Date(Date.now() - 86400000).toDateString();
-
-    for (let i = 1; i < data.length; i++) {
-      const visitors = data[i][1] || 0;
-      const views = data[i][2] || 0;
-      const date = data[i][0];
-      totalVisitors += visitors;
-      totalViews += views;
-
-      if (date === today) todayVisitors = visitors;
-      if (date === yesterday) yesterdayVisitors = visitors;
-      dailyVisits.push({ date: date, count: visitors });
-    }
-
-    const analytics = ss.getSheetByName("Analytics");
-    const devices = { mobile: 0, desktop: 0, tablet: 0 };
-    if (analytics) {
-      const analyticsData = analytics.getDataRange().getValues();
-      for (let i = 1; i < analyticsData.length; i++) {
-        const device = analyticsData[i][4];
-        if (device === "mobile") devices.mobile++;
-        else if (device === "desktop") devices.desktop++;
-        else if (device === "tablet") devices.tablet++;
+    const dailyVisitsByDate = {};
+    const dailyAggregateDates = new Set();
+    if (daily) {
+      const dailyData = daily.getDataRange().getValues();
+      for (let i = 1; i < dailyData.length; i++) {
+        const date = analyticsDateKey(dailyData[i][0]);
+        if (!date || date < from || date > to) continue;
+        dailyAggregateDates.add(date);
+        dailyVisitsByDate[date] = {
+          date: date,
+          sessions: Number(dailyData[i][1]) || 0,
+          pageViews: Number(dailyData[i][2]) || 0,
+          cvClicks: 0,
+          contactSubmissions: 0
+        };
       }
     }
 
+    const ensureDailyVisit = function (date) {
+      if (!dailyVisitsByDate[date]) {
+        dailyVisitsByDate[date] = {
+          date: date,
+          sessions: 0,
+          pageViews: 0,
+          cvClicks: 0,
+          contactSubmissions: 0
+        };
+      }
+      return dailyVisitsByDate[date];
+    };
+
+    const pageViews = new Map();
+    const analytics = ss.getSheetByName("Analytics");
+    const uniqueVisitors = new Set();
+    const cvVisitors = new Set();
+    const contactVisitors = new Set();
+    const devices = {};
+    const browsers = {};
+    const referrers = {};
+    const outboundLinks = {};
+    const cvLinks = {};
+    const sections = {};
+    let cvClicks = 0;
+    let contactSubmissions = 0;
+    let totalTimeSpent = 0;
+    let timeSpentEvents = 0;
+
+    if (analytics) {
+      const analyticsData = analytics.getDataRange().getValues();
+      for (let i = 1; i < analyticsData.length; i++) {
+        const row = analyticsData[i];
+        const date = analyticsDateKey(row[0]);
+        if (!date || date < from || date > to) continue;
+
+        const action = row[1];
+        const visitorId = String(row[2] || "");
+        const page = String(row[3] || "").split("#")[0];
+        if (action === "trackPageView") {
+          uniqueVisitors.add(visitorId);
+          pageViews.set(page, (pageViews.get(page) || 0) + 1);
+          incrementCount(devices, row[4]);
+          incrementCount(browsers, row[5]);
+          incrementCount(referrers, row[6] || "direct");
+
+          const dailyVisit = ensureDailyVisit(date);
+          if (!dailyAggregateDates.has(date)) {
+            dailyVisit.pageViews++;
+            if (row[12] === true || row[12] === "true") dailyVisit.sessions++;
+          }
+        } else if (action === "trackCvClick") {
+          cvClicks++;
+          cvVisitors.add(visitorId);
+          ensureDailyVisit(date).cvClicks++;
+          incrementCount(cvLinks, row[10] || "CV");
+        } else if (action === "trackContactSubmission") {
+          contactSubmissions++;
+          contactVisitors.add(visitorId);
+          ensureDailyVisit(date).contactSubmissions++;
+        } else if (action === "trackOutbound") {
+          incrementCount(outboundLinks, row[10]);
+        } else if (action === "trackSectionView") {
+          incrementCount(sections, row[9]);
+        } else if (action === "trackTimeSpent") {
+          const seconds = Number(row[8]);
+          if (seconds > 0) {
+            totalTimeSpent += seconds;
+            timeSpentEvents++;
+          }
+        }
+      }
+    }
+
+    const dailyVisits = [];
+    for (let timestamp = Date.parse(`${from}T00:00:00Z`); timestamp <= Date.parse(`${to}T00:00:00Z`); timestamp += 86400000) {
+      const date = Utilities.formatDate(new Date(timestamp), "UTC", "yyyy-MM-dd");
+      dailyVisits.push(dailyVisitsByDate[date] || {
+        date: date,
+        sessions: 0,
+        pageViews: 0,
+        cvClicks: 0,
+        contactSubmissions: 0
+      });
+    }
+    const sumDaily = function (property) {
+      return dailyVisits.reduce(function (total, item) { return total + item[property]; }, 0);
+    };
+
     return output({
-      totalVisitors: totalVisitors,
-      totalPageViews: totalViews,
-      todayVisitors: todayVisitors,
-      yesterdayVisitors: yesterdayVisitors,
-      dailyVisits: dailyVisits.slice(-14),
-      topPages: [],
-      devices: devices
+      from: from,
+      to: to,
+      summary: {
+        sessions: sumDaily("sessions"),
+        pageViews: sumDaily("pageViews"),
+        uniqueVisitors: uniqueVisitors.size,
+        cvClicks: cvClicks,
+        cvUniqueVisitors: cvVisitors.size,
+        contactSubmissions: contactSubmissions,
+        contactUniqueVisitors: contactVisitors.size,
+        averageTimeSpentSeconds: timeSpentEvents ? Math.round(totalTimeSpent / timeSpentEvents) : 0
+      },
+      dailyVisits: dailyVisits,
+      devices: sortedAnalyticsCounts(devices),
+      browsers: sortedAnalyticsCounts(browsers),
+      referrers: sortedAnalyticsCounts(referrers),
+      topPages: sortedAnalyticsCounts(Object.fromEntries(pageViews)),
+      cvLinks: sortedAnalyticsCounts(cvLinks),
+      outboundLinks: sortedAnalyticsCounts(outboundLinks),
+      sections: sortedAnalyticsCounts(sections)
     }, "json");
   } catch (error) {
     console.error("getAnalyticsData error:", error);
     return output({ error: error.toString() }, "json");
   }
+}
+
+function isValidAnalyticsDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) &&
+    Utilities.formatDate(date, "UTC", "yyyy-MM-dd") === value;
+}
+
+function analyticsDateKey(value) {
+  if (!value) return "";
+  if (!(value instanceof Date)) {
+    const legacyDate = /^(?:[A-Za-z]{3}\s+)?([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})$/.exec(String(value).trim());
+    if (legacyDate) {
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const month = months.indexOf(legacyDate[1]);
+      if (month < 0) return "";
+      const dateKey = `${legacyDate[3]}-${String(month + 1).padStart(2, "0")}-${legacyDate[2].padStart(2, "0")}`;
+      const parsed = new Date(`${dateKey}T00:00:00Z`);
+      return !Number.isNaN(parsed.getTime()) &&
+        Utilities.formatDate(parsed, "UTC", "yyyy-MM-dd") === dateKey ? dateKey : "";
+    }
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return Utilities.formatDate(date, Session.getScriptTimeZone(), "yyyy-MM-dd");
+}
+
+function incrementCount(counts, key) {
+  if (!key) return;
+  counts[key] = (counts[key] || 0) + 1;
+}
+
+function sortedAnalyticsCounts(counts) {
+  return Object.entries(counts)
+    .map(function (entry) { return { label: entry[0], count: entry[1] }; })
+    .sort(function (left, right) { return right.count - left.count; });
 }
 
 function setupSpreadsheets() {
@@ -561,7 +689,8 @@ function setupSpreadsheets() {
   const analyticsSheet = analyticsSS.insertSheet("Analytics");
   analyticsSheet.appendRow([
     "Timestamp", "Action", "Visitor ID", "Page", "Device",
-    "Browser", "Referrer", "Screen", "Time", "Section", "URL", "Language"
+    "Browser", "Referrer", "Screen", "Time", "Section", "URL", "Language",
+    "New Session"
   ]);
   const dailySheet = analyticsSS.insertSheet("Daily");
   dailySheet.appendRow(["Date", "Visitors", "Views"]);

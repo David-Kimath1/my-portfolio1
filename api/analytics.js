@@ -7,7 +7,9 @@ const ACTIONS = new Set([
     "trackUniqueVisitor",
     "trackTimeSpent",
     "trackOutbound",
-    "trackSectionView"
+    "trackSectionView",
+    "trackCvClick",
+    "trackContactSubmission"
 ]);
 
 function respond(res, statusCode, payload) {
@@ -91,7 +93,8 @@ function getValidatedEvent(body) {
             }
             event.timeSpentSeconds = data.timeSpentSeconds;
             break;
-        case "trackOutbound": {
+        case "trackOutbound":
+        case "trackCvClick": {
             if (typeof data.url !== "string" || data.url.length > 2048) return null;
             try {
                 const url = new URL(data.url);

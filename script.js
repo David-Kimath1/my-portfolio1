@@ -365,6 +365,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         throw new Error("The contact service could not save the message.");
                     }
 
+                    window.trackPortfolioEvent?.("trackContactSubmission");
+
                     const remainingSpinnerTime = Math.max(0, 3000 - (performance.now() - submissionStartedAt));
                     if (remainingSpinnerTime > 0) {
                         await new Promise((resolve) => window.setTimeout(resolve, remainingSpinnerTime));
@@ -493,6 +495,15 @@ function initializeVisitorAnalytics() {
         });
     }
 
+    window.trackPortfolioEvent = (action, details = {}) => {
+        sendAnalytics({
+            action,
+            visitorId: getVisitorId(),
+            page: window.location.pathname,
+            ...details
+        });
+    };
+
     function trackPageView() {
         const isNewSession = shouldTrackVisit();
         sendAnalytics({
@@ -575,11 +586,26 @@ function initializeVisitorAnalytics() {
         document.querySelectorAll("main section[id]").forEach((section) => observer.observe(section));
     }
 
+    function setupCvClickTracking() {
+        document.querySelectorAll('a[href$=".pdf" i]').forEach((link) => {
+            if (!link.href.toLowerCase().includes("cv")) return;
+            link.addEventListener("click", () => {
+                sendAnalytics({
+                    action: "trackCvClick",
+                    visitorId: getVisitorId(),
+                    page: window.location.pathname,
+                    url: link.href
+                });
+            });
+        });
+    }
+
     const pageEnterTime = Date.now();
     let timeSpentSent = false;
     trackPageView();
     trackUniqueVisitor();
     setupOutboundLinkTracking();
+    setupCvClickTracking();
     setupScrollTracking();
     window.addEventListener("beforeunload", trackTimeSpent);
     window.addEventListener("pagehide", trackTimeSpent);
