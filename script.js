@@ -10,26 +10,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (customCursor && finePointer.matches) {
         document.body.classList.add("custom-cursor-enabled");
         const trailDots = [];
-        let lastTrailTime = 0;
+        let lastTrailPoint = null;
+        let distanceSinceLastDot = 0;
+        const trailDotSpacing = 8;
 
-        document.addEventListener("pointermove", (event) => {
-            if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
-            if (event.target instanceof Element
-                && event.target.closest('input, textarea, select, [contenteditable="true"]')) {
-                customCursor.classList.remove("is-visible");
-                return;
-            }
-            customCursor.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(-50%, -50%)`;
-            customCursor.classList.add("is-visible");
-
-            const now = performance.now();
-            if (!cursorTrail || reducedMotion.matches || now - lastTrailTime < 24) return;
-            lastTrailTime = now;
-
+        function addTrailDot(x, y) {
             const dot = document.createElement("span");
             dot.className = "cursor-trail-dot";
-            dot.style.left = `${event.clientX}px`;
-            dot.style.top = `${event.clientY}px`;
+            dot.style.left = `${x}px`;
+            dot.style.top = `${y}px`;
             cursorTrail.append(dot);
             trailDots.push(dot);
             dot.addEventListener("animationend", () => {
@@ -38,9 +27,56 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (dotIndex !== -1) trailDots.splice(dotIndex, 1);
             }, { once: true });
 
-            if (trailDots.length > 48) trailDots.shift().remove();
+            if (trailDots.length > 240) trailDots.shift().remove();
+        }
+
+        document.addEventListener("pointermove", (event) => {
+            if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+            if (event.target instanceof Element
+                && event.target.closest('input, textarea, select, [contenteditable="true"]')) {
+                customCursor.classList.remove("is-visible");
+                lastTrailPoint = null;
+                distanceSinceLastDot = 0;
+                return;
+            }
+            customCursor.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(-50%, -50%)`;
+            customCursor.classList.add("is-visible");
+
+            const point = { x: event.clientX, y: event.clientY };
+            if (!cursorTrail || reducedMotion.matches) {
+                lastTrailPoint = point;
+                distanceSinceLastDot = 0;
+                return;
+            }
+
+            if (!lastTrailPoint) {
+                addTrailDot(point.x, point.y);
+                lastTrailPoint = point;
+                return;
+            }
+
+            const deltaX = point.x - lastTrailPoint.x;
+            const deltaY = point.y - lastTrailPoint.y;
+            const distance = Math.hypot(deltaX, deltaY);
+            let nextDotDistance = trailDotSpacing - distanceSinceLastDot;
+
+            while (nextDotDistance <= distance) {
+                const progress = nextDotDistance / distance;
+                addTrailDot(
+                    lastTrailPoint.x + deltaX * progress,
+                    lastTrailPoint.y + deltaY * progress
+                );
+                nextDotDistance += trailDotSpacing;
+            }
+
+            distanceSinceLastDot = (distanceSinceLastDot + distance) % trailDotSpacing;
+            lastTrailPoint = point;
         });
-        document.addEventListener("pointerleave", () => customCursor.classList.remove("is-visible"));
+        document.addEventListener("pointerleave", () => {
+            customCursor.classList.remove("is-visible");
+            lastTrailPoint = null;
+            distanceSinceLastDot = 0;
+        });
         window.addEventListener("blur", () => customCursor.classList.remove("is-visible"));
     }
 
