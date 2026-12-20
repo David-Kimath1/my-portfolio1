@@ -1,4 +1,4 @@
-const APPS_SCRIPT_URL = document.getElementById("contactForm")?.getAttribute("action");
+const ANALYTICS_ENDPOINT = "/api/analytics";
 
 document.addEventListener("DOMContentLoaded", () => {
     document.body.classList.add("js-enabled");
@@ -478,14 +478,14 @@ function initializeVisitorAnalytics() {
     function sendAnalytics(data) {
         const body = JSON.stringify(data);
         try {
-            if (navigator.sendBeacon && navigator.sendBeacon(APPS_SCRIPT_URL, body)) return;
+            if (navigator.sendBeacon && navigator.sendBeacon(ANALYTICS_ENDPOINT, body)) return;
         } catch (error) {
             console.warn("[Analytics] Beacon delivery failed; trying fetch.", error);
         }
 
-        fetch(APPS_SCRIPT_URL, {
+        fetch(ANALYTICS_ENDPOINT, {
             method: "POST",
-            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
             body,
             keepalive: true
         }).catch((error) => {

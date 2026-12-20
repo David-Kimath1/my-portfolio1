@@ -1,4 +1,5 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const getAppsScriptUrl = require("./lib/apps-script-url");
 
 function respond(res, statusCode, payload) {
     res.statusCode = statusCode;
@@ -47,24 +48,6 @@ function getValidatedMessage(body) {
     return normalized;
 }
 
-function getAppsScriptUrl(value) {
-    if (!value) return null;
-
-    try {
-        const url = new URL(value);
-        if (
-            url.protocol !== "https:" ||
-            url.hostname !== "script.google.com" ||
-            !/^\/macros\/s\/[^/]+\/exec\/?$/.test(url.pathname)
-        ) {
-            return null;
-        }
-        return url.toString();
-    } catch {
-        return null;
-    }
-}
-
 module.exports = async function contactHandler(req, res) {
     if (req.method !== "POST") {
         res.setHeader("Allow", "POST");
@@ -77,6 +60,12 @@ module.exports = async function contactHandler(req, res) {
         return respond(res, 500, { success: false, message: "The contact service is not configured." });
     }
 
+    const adminToken = process.env.ANALYTICS_ADMIN_TOKEN;
+    if (!adminToken || adminToken.length < 32) {
+        console.error("Contact endpoint is missing a valid ANALYTICS_ADMIN_TOKEN configuration.");
+        return respond(res, 500, { success: false, message: "The contact service is not configured." });
+    }
+
     const message = getValidatedMessage(req.body);
     if (!message) {
         return respond(res, 400, { success: false, message: "Please provide valid contact details." });
@@ -84,6 +73,7 @@ module.exports = async function contactHandler(req, res) {
 
     const payload = new URLSearchParams({
         action: "saveMessage",
+        adminToken,
         status: "pending",
         name: message.name,
         email: message.email,

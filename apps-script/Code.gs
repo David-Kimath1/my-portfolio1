@@ -45,6 +45,25 @@ function doPost(e) {
 
     console.log("Received action:", data.action);
 
+    const protectedActions = new Set([
+      "saveMessage",
+      "sendReply",
+      "delete",
+      "getAnalytics",
+      "getMessages",
+      "trackPageView",
+      "trackUniqueVisitor",
+      "trackTimeSpent",
+      "trackOutbound",
+      "trackSectionView"
+    ]);
+    if (!protectedActions.has(data.action)) {
+      return output({ error: "Unknown action." }, "json");
+    }
+    if (!isAuthorizedAdmin(data.adminToken)) {
+      return output({ error: "Unauthorized." }, "json");
+    }
+
     switch (data.action) {
       case "saveMessage":
         return saveContactMessage(data);
@@ -52,6 +71,10 @@ function doPost(e) {
         return handleSendReply(data);
       case "delete":
         return handleDeleteMessage(data);
+      case "getAnalytics":
+        return getAnalyticsData();
+      case "getMessages":
+        return getMessagesData();
       case "trackPageView":
       case "trackUniqueVisitor":
       case "trackTimeSpent":
@@ -69,19 +92,19 @@ function doPost(e) {
 }
 
 function doGet(e) {
-  try {
-    console.log("doGet called with params:", e?.parameter);
-    const action = e?.parameter?.action;
+  return output({ error: "GET requests are not supported." }, "json");
+}
 
-    if (action === "getAnalytics") {
-      return getAnalyticsData();
-    }
+function isAuthorizedAdmin(token) {
+  const expected = PropertiesService.getScriptProperties().getProperty("ANALYTICS_ADMIN_TOKEN") || "";
+  const provided = typeof token === "string" ? token : "";
+  if (expected.length < 32 || expected.length !== provided.length) return false;
 
-    return getMessagesData();
-  } catch (error) {
-    console.error("doGet error:", error);
-    return output({ error: error.toString() }, "json");
+  let difference = 0;
+  for (let i = 0; i < expected.length; i++) {
+    difference |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
   }
+  return difference === 0;
 }
 
 function output(data, type = "text") {

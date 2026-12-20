@@ -3,7 +3,9 @@ const { afterEach, test } = require("node:test");
 const contactHandler = require("./contact.js");
 
 const originalAppsScriptUrl = process.env.APPS_SCRIPT_URL;
+const originalAdminToken = process.env.ANALYTICS_ADMIN_TOKEN;
 const originalFetch = global.fetch;
+const testAdminToken = "a".repeat(64);
 
 function createResponse() {
     return {
@@ -22,10 +24,13 @@ function createResponse() {
 afterEach(() => {
     if (originalAppsScriptUrl === undefined) delete process.env.APPS_SCRIPT_URL;
     else process.env.APPS_SCRIPT_URL = originalAppsScriptUrl;
+    if (originalAdminToken === undefined) delete process.env.ANALYTICS_ADMIN_TOKEN;
+    else process.env.ANALYTICS_ADMIN_TOKEN = originalAdminToken;
     global.fetch = originalFetch;
 });
 
 test("rejects methods other than POST", async () => {
+    process.env.ANALYTICS_ADMIN_TOKEN = testAdminToken;
     const response = createResponse();
 
     await contactHandler({ method: "GET" }, response);
@@ -36,6 +41,7 @@ test("rejects methods other than POST", async () => {
 
 test("validates the submission and forwards it to Apps Script", async () => {
     process.env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test-deployment/exec";
+    process.env.ANALYTICS_ADMIN_TOKEN = testAdminToken;
     let forwardedBody;
     global.fetch = async (url, options) => {
         assert.equal(url, process.env.APPS_SCRIPT_URL);
@@ -59,6 +65,7 @@ test("validates the submission and forwards it to Apps Script", async () => {
 
     assert.equal(response.statusCode, 200);
     assert.equal(forwardedBody.get("action"), "saveMessage");
+    assert.equal(forwardedBody.get("adminToken"), testAdminToken);
     assert.equal(forwardedBody.get("name"), "Dave");
     assert.equal(forwardedBody.get("email"), "dave@example.com");
     assert.equal(forwardedBody.get("message"), "Hello");
@@ -72,6 +79,7 @@ test("validates the submission and forwards it to Apps Script", async () => {
 
 test("reports a saved message when its notification attempt fails", async () => {
     process.env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test-deployment/exec";
+    process.env.ANALYTICS_ADMIN_TOKEN = testAdminToken;
     global.fetch = async () => ({
         ok: true,
         text: async () => JSON.stringify({
@@ -95,6 +103,7 @@ test("reports a saved message when its notification attempt fails", async () => 
 
 test("does not report success when Apps Script fails to save the message", async () => {
     process.env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test-deployment/exec";
+    process.env.ANALYTICS_ADMIN_TOKEN = testAdminToken;
     global.fetch = async () => ({
         ok: true,
         text: async () => JSON.stringify({
@@ -120,6 +129,7 @@ test("does not report success when Apps Script fails to save the message", async
 
 test("rejects invalid submissions without calling Apps Script", async () => {
     process.env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test-deployment/exec";
+    process.env.ANALYTICS_ADMIN_TOKEN = testAdminToken;
     global.fetch = async () => {
         throw new Error("Should not send invalid data upstream");
     };
@@ -131,4 +141,17 @@ test("rejects invalid submissions without calling Apps Script", async () => {
     }, response);
 
     assert.equal(response.statusCode, 400);
+});
+
+test("fails closed when the private Apps Script token is missing", async () => {
+    process.env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test-deployment/exec";
+    delete process.env.ANALYTICS_ADMIN_TOKEN;
+    const response = createResponse();
+
+    await contactHandler({
+        method: "POST",
+        body: { name: "Dave", email: "dave@example.com", message: "Hello" }
+    }, response);
+
+    assert.equal(response.statusCode, 500);
 });
