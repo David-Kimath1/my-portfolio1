@@ -12,6 +12,12 @@
     <meta property="og:url" content="https://my-portfolio1-weld.vercel.app/">
     <meta property="og:image" content="https://my-portfolio1-weld.vercel.app/images/profile-picture.png">
     <title>David Kimathi Mubichi | IT Support & Web Development</title>
+    <script>
+        document.documentElement.classList.add("has-js");
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("pageLoader")?.classList.add("is-hidden");
+        }, { once: true });
+    </script>
     <link rel="canonical" href="https://my-portfolio1-weld.vercel.app/">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
@@ -287,6 +293,15 @@
                     </div>
                 </div>
                 <form class="contact-form reveal" id="contactForm" action="https://script.google.com/macros/s/AKfycbzyRENqxx_H_RQ7eL8iDlf0WXZu-DO9Oi6axT0rTM8ap7ljgKDYvX8inVhOSoMyWnqZoQ/exec" data-endpoint="/api/contact" method="post" novalidate>
+                    <div class="contact-loading-overlay" id="contactLoadingOverlay" aria-hidden="true">
+                        <div class="contact-loading-content">
+                            <div class="email-loading-spinner" aria-hidden="true">
+                                <span></span><span></span><span></span><span></span><span></span>
+                                <span></span><span></span><span></span><span></span><span></span>
+                            </div>
+                            <span>Sending your message…</span>
+                        </div>
+                    </div>
                     <input type="hidden" name="action" value="saveMessage">
                     <input type="hidden" name="status" value="pending">
                     <div class="form-heading"><h3>Send a message</h3><p>Share a little about what you have in mind.</p></div>
@@ -307,12 +322,9 @@
                     </div>
                     <button class="button button-primary submit-button" id="submitBtn" type="submit">
                         <span class="submit-button-label">Send message</span>
-                        <span class="submit-spinner" aria-hidden="true">
-                            <span></span><span></span><span></span><span></span><span></span>
-                            <span></span><span></span><span></span><span></span><span></span>
-                        </span>
                         <i class="bx bx-send submit-button-icon" aria-hidden="true"></i>
                     </button>
+                    <p class="form-note">If you don’t receive the confirmation email, please check your spam folder.</p>
                     <p class="form-status" id="formMessage" role="status" aria-live="polite"></p>
                 </form>
             </div>

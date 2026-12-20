@@ -1,8 +1,6 @@
 const APPS_SCRIPT_URL = document.getElementById("contactForm")?.getAttribute("action");
-document.documentElement.classList.add("has-js");
 
 document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("pageLoader")?.classList.add("is-hidden");
     document.body.classList.add("js-enabled");
 
     const customCursor = document.getElementById("customCursor");
@@ -296,8 +294,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const submitButton = document.getElementById("submitBtn");
         const submitButtonLabel = submitButton?.querySelector("span");
+        const contactLoadingOverlay = document.getElementById("contactLoadingOverlay");
 
         function setSubmitting(isSubmitting) {
+            contactForm.classList.toggle("is-submitting", isSubmitting);
+            contactLoadingOverlay?.setAttribute("aria-hidden", String(!isSubmitting));
             if (!submitButton) return;
             submitButton.disabled = isSubmitting;
             submitButton.classList.toggle("is-loading", isSubmitting);
