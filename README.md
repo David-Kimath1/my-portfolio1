@@ -25,6 +25,7 @@ Configure these Production environment variables in the dashboard project:
 
 - `APPS_SCRIPT_URL` and `ANALYTICS_ADMIN_TOKEN` — copy the current values from the portfolio Vercel project.
 - `ANALYTICS_DASHBOARD_ORIGIN` — the dashboard's exact production origin, including `https://` and no trailing path.
+- `ANALYTICS_CLEAR_PASSWORD` — a private clear-only password of at least 24 characters. The dashboard checks it server-side; do not share it or commit it.
 
 For the current production URL, use `https://my-portfolio1-analytics-dashboard.vercel.app` as `ANALYTICS_DASHBOARD_ORIGIN`. If the production domain changes, update this value and redeploy. The API also accepts the existing `WEBAUTHN_ORIGIN` variable as a migration fallback.
 
@@ -32,13 +33,17 @@ For the current production URL, use `https://my-portfolio1-analytics-dashboard.v
 
 The portfolio records page views, sessions, referrers, devices, browsers, section visits, outbound-link clicks, CV clicks, and successfully saved contact submissions. The browser sends these events to the portfolio's `/api/analytics` endpoint; the Vercel function validates them and uses the private token to write them to the Apps Script analytics spreadsheet. Contact contents and email addresses are not included in analytics events.
 
-The dashboard is paired with the portfolio directly; no URL entry or scraping is involved. It is public: anyone with its URL can view aggregate traffic reports. Its API uses the server-only Apps Script token and returns analytics summaries, not contact messages or contact details. While the dashboard is open and visible, it refreshes analytics every 15 seconds; updates can take longer if event delivery or the Apps Script/Sheets request is delayed. The dashboard offers 7-, 30-, and 90-day reports, CSV download, and **Save as PDF** through the browser print dialog. CV-click and contact-conversion counts begin when the tracking update is live; older records are not backfilled.
+The dashboard is paired with the portfolio directly; no URL entry or scraping is involved. It is public: anyone with its URL can view aggregate traffic reports. Its reporting API uses the server-only Apps Script token and returns analytics summaries, not contact messages or contact details. While the dashboard is open and visible, it refreshes analytics every 15 seconds; updates can take longer if event delivery or the Apps Script/Sheets request is delayed. The dashboard offers 7-, 30-, and 90-day reports, CSV download, and **Save as PDF** through the browser print dialog. CV-click and contact-conversion counts begin when the tracking update is live; older records are not backfilled.
 
 ### Install the portfolio and dashboard
 
 Both sites are installable progressive web apps and adapt their layouts for phones and tablets. The portfolio keeps its DKM icon; Analytics has a separate chart icon. On Android/Chrome, open each HTTPS site and choose **Install app** or **Add to Home screen** from the browser menu. On iPhone/iPad, open each site in Safari, tap **Share**, then **Add to Home Screen**. The portfolio can open its cached app shell offline; contact submissions and live external content still need a connection. The analytics dashboard can open its cached interface offline, but loading reports requires a connection.
 
-To start analytics history over, update the existing Apps Script project from [`apps-script/Code.gs`](./apps-script/Code.gs), save, select `resetAnalyticsData` in the function list, and click **Run**. Confirm the execution log reports the number of cleared rows. This permanently clears data rows from only the `Analytics` and `Daily` sheets, keeping their headers, contact messages, passkeys, and script settings. Redeploy a new web app version afterward so analytics tracking uses the updated script.
+### Clear saved data
+
+To enable the dashboard's **Clear data** dialog, copy the updated [`apps-script/Code.gs`](./apps-script/Code.gs) into the existing Apps Script project and deploy a new version while keeping the existing `/exec` URL and access settings. Configure `ANALYTICS_CLEAR_PASSWORD` in the dashboard Vercel project's Production environment and redeploy. Use a unique password of at least 24 characters; keep it private.
+
+After this one-time setup, clear data from the dashboard without opening Apps Script: choose **Clear data**, select **Analytics tracking** (Analytics and Daily rows), **Saved Portfolio Messages**, or both, enter the clear password, and confirm. Only selected data rows are cleared; sheet headers, formatting, passkeys, and script settings remain. Clearing saved messages removes spreadsheet copies only, not email copies. Five incorrect password attempts lock clearing for about 15 minutes.
 
 ### Public dashboard and live updates
 

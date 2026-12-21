@@ -158,6 +158,7 @@ test("analytics reset clears event rows but preserves headers, contacts, and pas
         ["2026-12-20", "A visitor", "visitor@example.com", "Keep this", "pending"]
     ]);
     const properties = new Map([
+        ["ANALYTICS_ADMIN_TOKEN", "a".repeat(64)],
         ["ANALYTICS_SHEET_ID", "analytics-sheet"],
         ["ANALYTICS_DASHBOARD_PASSKEYS", '[{"id":"keep-this-passkey"}]']
     ]);
@@ -204,6 +205,170 @@ test("analytics reset fails safely when the analytics spreadsheet is not configu
     });
 
     assert.throws(() => appsScript.resetAnalyticsData(), /ANALYTICS_SHEET_ID is not configured/);
+});
+
+test("selected data clear requires the server token and clears only requested rows", () => {
+    const rowsFor = (rows) => ({
+        rows,
+        getLastRow() {
+            return this.rows.length;
+        },
+        getLastColumn() {
+            return this.rows[0]?.length || 0;
+        },
+        getRange(startRow, startColumn, rowCount, columnCount) {
+            return {
+                clearContent: () => {
+                    for (let row = startRow - 1; row < startRow - 1 + rowCount; row++) {
+                        this.rows[row].splice(startColumn - 1, columnCount, ...Array(columnCount).fill(""));
+                    }
+                }
+            };
+        }
+    });
+    const analytics = rowsFor([
+        ["Timestamp", "Action"],
+        ["2026-12-20", "trackPageView"]
+    ]);
+    const daily = rowsFor([
+        ["Date", "Views"],
+        ["Sun Dec 20 2026", 1]
+    ]);
+    const messages = rowsFor([
+        ["Timestamp", "Name", "Email", "Message", "Status"],
+        ["2026-12-20", "A visitor", "visitor@example.com", "Private message", "pending"]
+    ]);
+    const properties = new Map([
+        ["ANALYTICS_ADMIN_TOKEN", "a".repeat(64)],
+        ["ANALYTICS_SHEET_ID", "analytics-sheet"],
+        ["MESSAGES_SHEET_ID", "messages-sheet"],
+        ["ANALYTICS_DASHBOARD_PASSKEYS", '[{"id":"keep-this-passkey"}]']
+    ]);
+    const spreadsheets = {
+        "analytics-sheet": {
+            getSheetByName: (name) => ({ Analytics: analytics, Daily: daily })[name] || null
+        },
+        "messages-sheet": {
+            getSheetByName: (name) => name === "Messages" ? messages : null
+        }
+    };
+    const appsScript = loadAppsScript({
+        PropertiesService: {
+            getScriptProperties: () => ({
+                getProperty: (name) => properties.get(name) || null
+            })
+        },
+        SpreadsheetApp: {
+            openById: (id) => spreadsheets[id]
+        },
+        LockService: {
+            getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+        }
+    });
+    const post = (data, adminToken) => appsScript.doPost({
+        parameter: {},
+        postData: {
+            type: "application/json",
+            contents: JSON.stringify({ action: "clearSelectedData", ...data, adminToken })
+        }
+    });
+
+    assert.deepEqual(
+        JSON.parse(post({ clearAnalytics: true, clearMessages: true }, "").text),
+        { error: "Unauthorized." }
+    );
+    const result = JSON.parse(post({
+        clearAnalytics: true,
+        clearMessages: true
+    }, "a".repeat(64)).text);
+
+    assert.deepEqual(result, {
+        success: true,
+        cleared: {
+            analytics: { Analytics: 1, Daily: 1 },
+            messages: 1
+        }
+    });
+    assert.deepEqual(analytics.rows, [["Timestamp", "Action"], ["", ""]]);
+    assert.deepEqual(daily.rows, [["Date", "Views"], ["", ""]]);
+    assert.deepEqual(messages.rows, [
+        ["Timestamp", "Name", "Email", "Message", "Status"],
+        ["", "", "", "", ""]
+    ]);
+    assert.equal(properties.get("ANALYTICS_DASHBOARD_PASSKEYS"), '[{"id":"keep-this-passkey"}]');
+});
+
+test("selected data clear preserves unselected spreadsheets", () => {
+    const messages = {
+        rows: [["Timestamp", "Name"], ["2026-12-20", "A visitor"]],
+        getLastRow() { return this.rows.length; },
+        getLastColumn() { return this.rows[0].length; },
+        getRange(_startRow, _startColumn, _rowCount, _columnCount) {
+            return { clearContent: () => { this.rows[1] = ["", ""]; } };
+        }
+    };
+    const analytics = { getSheetByName: () => { throw new Error("Analytics should not be opened."); } };
+    const appsScript = loadAppsScript({
+        PropertiesService: {
+            getScriptProperties: () => ({
+                getProperty: (name) => name === "MESSAGES_SHEET_ID" ? "messages-sheet" : "a".repeat(64)
+            })
+        },
+        SpreadsheetApp: {
+            openById: (id) => {
+                assert.equal(id, "messages-sheet");
+                return { getSheetByName: (name) => name === "Messages" ? messages : null };
+            }
+        },
+        LockService: {
+            getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+        }
+    });
+
+    const result = JSON.parse(appsScript.clearSelectedData({
+        clearAnalytics: false,
+        clearMessages: true
+    }).text);
+
+    assert.deepEqual(result, { success: true, cleared: { messages: 1 } });
+    assert.deepEqual(messages.rows, [["Timestamp", "Name"], ["", ""]]);
+});
+
+test("selected data clear validates all requested sheets before deleting any rows", () => {
+    const analytics = {
+        rows: [["Timestamp", "Action"], ["2026-12-20", "trackPageView"]],
+        getLastRow() { return this.rows.length; },
+        getLastColumn() { return this.rows[0].length; },
+        getRange() {
+            return { clearContent: () => { this.rows[1] = ["", ""]; } };
+        }
+    };
+    const spreadsheets = {
+        "analytics-sheet": { getSheetByName: (name) => name === "Analytics" ? analytics : null },
+        "messages-sheet": { getSheetByName: () => null }
+    };
+    const appsScript = loadAppsScript({
+        PropertiesService: {
+            getScriptProperties: () => ({
+                getProperty: (name) => ({
+                    ANALYTICS_SHEET_ID: "analytics-sheet",
+                    MESSAGES_SHEET_ID: "messages-sheet"
+                })[name] || null
+            })
+        },
+        SpreadsheetApp: { openById: (id) => spreadsheets[id] },
+        LockService: {
+            getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+        }
+    });
+
+    const result = JSON.parse(appsScript.clearSelectedData({
+        clearAnalytics: true,
+        clearMessages: true
+    }).text);
+
+    assert.match(result.error, /could not be cleared completely/);
+    assert.deepEqual(analytics.rows, [["Timestamp", "Action"], ["2026-12-20", "trackPageView"]]);
 });
 
 test("contact save failures return a safe stage reference without exposing submitted fields", () => {

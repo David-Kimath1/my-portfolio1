@@ -330,6 +330,69 @@ svg {
 .button-secondary, .button-quiet { border-color: var(--line); background: var(--panel); }
 .button-secondary:hover, .button-quiet:hover { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); background: var(--accent-soft); }
 .button-quiet { min-height: 38px; }
+.button-danger {
+    border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 7%, var(--panel));
+}
+.button-danger:hover { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 13%, var(--panel)); }
+
+.clear-data-dialog {
+    width: min(480px, calc(100vw - 24px));
+    max-width: none;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    color: var(--text);
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+.clear-data-dialog::backdrop { background: rgba(8, 10, 20, 0.66); backdrop-filter: blur(4px); }
+.clear-data-form { display: grid; gap: 18px; padding: 24px; }
+.clear-data-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.clear-data-heading .panel-kicker { margin: 0 0 7px; color: var(--danger); }
+.clear-data-heading h2 { margin: 0; font-size: 23px; letter-spacing: -0.035em; }
+.clear-data-close { min-height: 36px; width: 36px; padding: 0; }
+.clear-data-close svg { width: 17px; height: 17px; }
+.clear-data-warning { margin: -5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.clear-data-options { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.clear-data-options legend { margin-bottom: 9px; font-size: 12px; font-weight: 750; }
+.clear-data-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel-muted);
+    cursor: pointer;
+}
+.clear-data-option input,
+.clear-data-confirm input { width: 16px; height: 16px; flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--accent); }
+.clear-data-option span,
+.clear-data-password { display: grid; gap: 5px; min-width: 0; }
+.clear-data-option strong,
+.clear-data-password > span { font-size: 12px; font-weight: 720; }
+.clear-data-option small,
+.clear-data-password small { color: var(--muted); font-size: 10px; line-height: 1.45; }
+.clear-data-password { gap: 8px; }
+.clear-data-password input {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    background: var(--panel-muted);
+}
+.clear-data-password input:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 38%, transparent); outline-offset: 2px; }
+.clear-data-confirm { display: flex; align-items: flex-start; gap: 10px; color: var(--muted); font-size: 11px; line-height: 1.5; cursor: pointer; }
+.clear-data-status { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.clear-data-status[data-state="error"] { color: var(--danger); }
+.clear-data-actions { display: flex; justify-content: flex-end; gap: 9px; }
+.clear-data-actions .button { min-height: 42px; }
 
 .dashboard-status {
     min-height: 18px;
@@ -508,6 +571,7 @@ svg {
     .toolbar { width: 100%; gap: 7px; }
     .toolbar select { width: 100%; min-height: 44px; }
     .toolbar .button { min-height: 42px; flex: 1 1 calc(50% - 7px); padding: 0 9px; }
+    .toolbar .button-danger span { font-size: 10px; }
     .live-toolbar { gap: 7px; margin: 13px 0; padding: 8px 8px 8px 11px; }
     .live-state { flex-wrap: wrap; gap: 7px; }
     .live-label { font-size: 10px; }
@@ -526,6 +590,8 @@ svg {
     .chart-legend { gap: 8px; font-size: 9px; }
     .chart-wrap { height: 220px; margin-top: 15px; }
     .dashboard-footer { align-items: flex-start; flex-direction: column; gap: 7px; }
+    .clear-data-form { gap: 16px; padding: 19px; }
+    .clear-data-actions .button { flex: 1 1 0; padding-inline: 9px; font-size: 11px; }
 }
 
 @media (max-width: 380px) {
@@ -535,6 +601,7 @@ svg {
     .metrics-grid { grid-template-columns: 1fr; }
     .live-toolbar { align-items: center; }
     .dashboard-status { padding-left: 0; }
+    .clear-data-heading h2 { font-size: 21px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

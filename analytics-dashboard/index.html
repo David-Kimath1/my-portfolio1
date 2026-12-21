@@ -111,6 +111,12 @@
                         </svg>
                         <span>Save PDF</span>
                     </button>
+                    <button class="button button-danger" id="openClearDataButton" type="button" aria-haspopup="dialog">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" />
+                        </svg>
+                        <span>Clear data</span>
+                    </button>
                 </div>
             </div>
 
@@ -186,9 +192,51 @@
             <footer class="dashboard-footer">
                 <span id="reportPeriod"></span>
                 <span>Updates automatically while this dashboard is open.</span>
-                <span>Aggregate traffic data only; contact details are excluded.</span>
+                <span>Analytics reports are aggregate; contact details are not displayed.</span>
             </footer>
         </section>
+
+        <dialog class="clear-data-dialog" id="clearDataDialog" aria-labelledby="clearDataTitle">
+            <form class="clear-data-form" id="clearDataForm">
+                <div class="clear-data-heading">
+                    <div>
+                        <p class="panel-kicker">PERMANENT ACTION</p>
+                        <h2 id="clearDataTitle">Clear portfolio data</h2>
+                    </div>
+                    <button class="button button-quiet clear-data-close" id="closeClearDataButton" type="button" aria-label="Close clear data dialog">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="m6 6 12 12M18 6 6 18" />
+                        </svg>
+                    </button>
+                </div>
+                <p class="clear-data-warning">Choose which spreadsheet records to remove. Sheet headers and formatting are kept. Email copies of contact messages are not affected.</p>
+                <fieldset class="clear-data-options">
+                    <legend>Data to clear</legend>
+                    <label class="clear-data-option">
+                        <input id="clearAnalyticsCheckbox" type="checkbox" value="analytics">
+                        <span><strong>Analytics tracking</strong><small>Visitor events and Daily rollups</small></span>
+                    </label>
+                    <label class="clear-data-option">
+                        <input id="clearMessagesCheckbox" type="checkbox" value="messages">
+                        <span><strong>Saved Portfolio Messages</strong><small>Names, email addresses, and messages stored in the sheet</small></span>
+                    </label>
+                </fieldset>
+                <label class="clear-data-password">
+                    <span>Clear password</span>
+                    <input id="clearDataPassword" name="password" type="password" minlength="24" maxlength="1024" autocomplete="current-password" required>
+                    <small>Checked securely by the server; the dashboard does not store it.</small>
+                </label>
+                <label class="clear-data-confirm">
+                    <input id="clearDataConfirm" type="checkbox" required>
+                    <span>I understand the selected records will be permanently deleted.</span>
+                </label>
+                <p class="clear-data-status" id="clearDataStatus" role="status" aria-live="polite" hidden></p>
+                <div class="clear-data-actions">
+                    <button class="button button-secondary" id="cancelClearDataButton" type="button">Cancel</button>
+                    <button class="button button-danger" id="submitClearDataButton" type="submit">Delete selected data</button>
+                </div>
+            </form>
+        </dialog>
     </main>
 </body>
 </html>

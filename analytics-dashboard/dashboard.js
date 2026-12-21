@@ -8,6 +8,11 @@ const dashboardStatus = document.getElementById("dashboardStatus");
 const dateRangeSelect = document.getElementById("dateRange");
 const refreshButton = document.getElementById("refreshButton");
 const liveToolbar = document.querySelector(".live-toolbar");
+const clearDataDialog = document.getElementById("clearDataDialog");
+const clearDataForm = document.getElementById("clearDataForm");
+const clearDataPassword = document.getElementById("clearDataPassword");
+const clearDataStatus = document.getElementById("clearDataStatus");
+const submitClearDataButton = document.getElementById("submitClearDataButton");
 
 const PORTFOLIO_URL = "https://my-portfolio1-weld.vercel.app";
 const LIVE_REFRESH_INTERVAL = 15_000;
@@ -18,6 +23,7 @@ let reportRefreshInProgress = false;
 let reportRefreshQueued = false;
 let lastReportUpdatedAt = null;
 let initialLoadInProgress = false;
+let clearDataInProgress = false;
 
 function localDateString(date) {
     const year = date.getFullYear();
@@ -488,9 +494,126 @@ function downloadCsv() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function selectedClearCategories() {
+    const categories = [];
+    if (document.getElementById("clearAnalyticsCheckbox").checked) categories.push("analytics");
+    if (document.getElementById("clearMessagesCheckbox").checked) categories.push("messages");
+    return categories;
+}
+
+function updateClearDataButtonState() {
+    submitClearDataButton.disabled =
+        clearDataInProgress ||
+        selectedClearCategories().length === 0 ||
+        !document.getElementById("clearDataConfirm").checked ||
+        clearDataPassword.value.length < 24;
+}
+
+function describeClearedData(cleared) {
+    const details = [];
+    if (cleared.analytics) {
+        if (
+            !Number.isSafeInteger(cleared.analytics.Analytics) ||
+            !Number.isSafeInteger(cleared.analytics.Daily) ||
+            cleared.analytics.Analytics < 0 ||
+            cleared.analytics.Daily < 0
+        ) {
+            throw new Error("The clear service returned invalid analytics row counts.");
+        }
+        details.push(
+            `${cleared.analytics.Analytics} analytics rows and ${cleared.analytics.Daily} daily rows`
+        );
+    }
+    if (cleared.messages !== undefined) {
+        if (!Number.isSafeInteger(cleared.messages) || cleared.messages < 0) {
+            throw new Error("The clear service returned an invalid message row count.");
+        }
+        details.push(`${cleared.messages} saved messages`);
+    }
+    if (details.length === 0) throw new Error("The clear request returned no row counts.");
+    return details.join("; ");
+}
+
+async function submitClearData(event) {
+    event.preventDefault();
+    const categories = selectedClearCategories();
+    if (clearDataInProgress || categories.length === 0) return;
+
+    let password = clearDataPassword.value;
+    clearDataPassword.value = "";
+    clearDataInProgress = true;
+    clearDataStatus.hidden = false;
+    clearDataStatus.removeAttribute("data-state");
+    clearDataStatus.textContent = "Clearing the selected spreadsheet rows...";
+    clearDataDialog.setAttribute("aria-busy", "true");
+    updateClearDataButtonState();
+
+    try {
+        const response = await fetch("./api/clear-data", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify({ password, categories }),
+            cache: "no-store"
+        });
+        let result;
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error("The clear service returned an unreadable response.");
+        }
+        if (!response.ok) throw new Error(result.message || "The selected data could not be cleared.");
+        if (result.success !== true || !result.cleared || typeof result.cleared !== "object") {
+            throw new Error("The clear service did not confirm the requested deletion.");
+        }
+
+        const clearedSummary = describeClearedData(result.cleared);
+        clearDataDialog.close();
+        await refreshDashboard({ quiet: true });
+        if (liveToolbar.dataset.state !== "error") {
+            setStatus(dashboardStatus, `Cleared ${clearedSummary}.`);
+        }
+    } catch (error) {
+        clearDataStatus.textContent = error.message || "The selected data could not be cleared.";
+        clearDataStatus.setAttribute("data-state", "error");
+    } finally {
+        password = "";
+        clearDataPassword.value = "";
+        clearDataInProgress = false;
+        clearDataDialog.removeAttribute("aria-busy");
+        updateClearDataButtonState();
+    }
+}
+
 dateRangeSelect.addEventListener("change", () => void refreshDashboard());
 refreshButton.addEventListener("click", () => void refreshDashboard());
 retryButton.addEventListener("click", () => void loadDashboard());
+document.getElementById("openClearDataButton").addEventListener("click", () => {
+    clearDataDialog.showModal();
+    document.getElementById("clearAnalyticsCheckbox").focus();
+});
+document.getElementById("closeClearDataButton").addEventListener("click", () => {
+    if (!clearDataInProgress) clearDataDialog.close();
+});
+document.getElementById("cancelClearDataButton").addEventListener("click", () => {
+    if (!clearDataInProgress) clearDataDialog.close();
+});
+clearDataDialog.addEventListener("cancel", (event) => {
+    if (clearDataInProgress) event.preventDefault();
+});
+clearDataDialog.addEventListener("close", () => {
+    clearDataForm.reset();
+    clearDataPassword.value = "";
+    clearDataStatus.hidden = true;
+    clearDataStatus.removeAttribute("data-state");
+    clearDataStatus.textContent = "";
+    updateClearDataButtonState();
+});
+clearDataForm.addEventListener("input", updateClearDataButtonState);
+clearDataForm.addEventListener("change", updateClearDataButtonState);
+clearDataForm.addEventListener("submit", (event) => void submitClearData(event));
 
 document.getElementById("exportCsvButton").addEventListener("click", downloadCsv);
 document.getElementById("exportPdfButton").addEventListener("click", () => window.print());

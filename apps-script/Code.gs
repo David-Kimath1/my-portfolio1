@@ -63,7 +63,8 @@ function doPost(e) {
       "deleteDashboardPasskey",
       "createDashboardChallenge",
       "consumeDashboardChallenge",
-      "recordDashboardRecoveryAttempt"
+      "recordDashboardRecoveryAttempt",
+      "clearSelectedData"
     ]);
     if (!protectedActions.has(data.action)) {
       return output({ error: "Unknown action." }, "json");
@@ -93,6 +94,8 @@ function doPost(e) {
         return consumeDashboardChallenge(data);
       case "recordDashboardRecoveryAttempt":
         return recordDashboardRecoveryAttempt(data);
+      case "clearSelectedData":
+        return clearSelectedData(data);
       case "getMessages":
         return getMessagesData();
       case "trackPageView":
@@ -754,25 +757,7 @@ function resetAnalyticsData() {
     const analyticsSheet = spreadsheet.getSheetByName("Analytics");
     if (!analyticsSheet) throw new Error("Analytics sheet was not found; no data was cleared.");
 
-    const sheets = [
-      { name: "Analytics", sheet: analyticsSheet },
-      { name: "Daily", sheet: spreadsheet.getSheetByName("Daily") }
-    ];
-    const clearedRows = {};
-    sheets.forEach(function (item) {
-      if (!item.sheet) {
-        clearedRows[item.name] = 0;
-        return;
-      }
-
-      const lastRow = item.sheet.getLastRow();
-      const lastColumn = item.sheet.getLastColumn();
-      clearedRows[item.name] = Math.max(0, lastRow - 1);
-      if (lastRow > 1 && lastColumn > 0) {
-        item.sheet.getRange(2, 1, lastRow - 1, lastColumn).clearContent();
-      }
-    });
-
+    const clearedRows = clearAnalyticsSheets(spreadsheet, analyticsSheet);
     console.log("Analytics data reset. Cleared data rows:", JSON.stringify(clearedRows));
     return clearedRows;
   } catch (error) {
@@ -781,6 +766,83 @@ function resetAnalyticsData() {
   } finally {
     if (locked) lock.releaseLock();
   }
+}
+
+function clearSelectedData(data) {
+  const isFlag = function (value) {
+    return value === true || value === false || value === "true" || value === "false";
+  };
+  if (!isFlag(data.clearAnalytics) || !isFlag(data.clearMessages)) {
+    return output({ error: "Invalid clear selection." }, "json");
+  }
+
+  const clearAnalytics = data.clearAnalytics === true || data.clearAnalytics === "true";
+  const clearMessages = data.clearMessages === true || data.clearMessages === "true";
+  if (!clearAnalytics && !clearMessages) {
+    return output({ error: "Choose at least one data category." }, "json");
+  }
+
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    lock.waitLock(30000);
+    locked = true;
+
+    const properties = PropertiesService.getScriptProperties();
+    let analyticsSpreadsheet = null;
+    let analyticsSheet = null;
+    let messagesSheet = null;
+    if (clearAnalytics) {
+      const analyticsId = properties.getProperty("ANALYTICS_SHEET_ID");
+      if (!analyticsId) throw new Error("ANALYTICS_SHEET_ID is not configured.");
+      analyticsSpreadsheet = SpreadsheetApp.openById(analyticsId);
+      analyticsSheet = analyticsSpreadsheet.getSheetByName("Analytics");
+      if (!analyticsSheet) throw new Error("Analytics sheet was not found.");
+    }
+    if (clearMessages) {
+      const messagesId = properties.getProperty("MESSAGES_SHEET_ID");
+      if (!messagesId) throw new Error("MESSAGES_SHEET_ID is not configured.");
+      const messagesSpreadsheet = SpreadsheetApp.openById(messagesId);
+      messagesSheet = messagesSpreadsheet.getSheetByName("Messages");
+      if (!messagesSheet) throw new Error("Messages sheet was not found.");
+    }
+
+    const cleared = {};
+    if (clearAnalytics) {
+      cleared.analytics = clearAnalyticsSheets(analyticsSpreadsheet, analyticsSheet);
+    }
+    if (clearMessages) {
+      cleared.messages = clearRowsPreservingHeader(messagesSheet);
+    }
+
+    console.log("Selected data reset. Cleared rows:", JSON.stringify(cleared));
+    return output({ success: true, cleared: cleared }, "json");
+  } catch (error) {
+    console.error("clearSelectedData failed:", error);
+    return output({
+      error: "Selected data could not be cleared completely. Some selected rows may already have been removed."
+    }, "json");
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function clearAnalyticsSheets(spreadsheet, analyticsSheet) {
+  return {
+    Analytics: clearRowsPreservingHeader(analyticsSheet),
+    Daily: clearRowsPreservingHeader(spreadsheet.getSheetByName("Daily"))
+  };
+}
+
+function clearRowsPreservingHeader(sheet) {
+  if (!sheet) return 0;
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  const clearedRows = Math.max(0, lastRow - 1);
+  if (clearedRows > 0 && lastColumn > 0) {
+    sheet.getRange(2, 1, clearedRows, lastColumn).clearContent();
+  }
+  return clearedRows;
 }
 
 function updateDailyStats(ss, data) {
