@@ -125,6 +125,87 @@ test("analytics report aggregates visits, conversions and breakdowns for the sel
     assert.equal(appsScript.analyticsDateKey("Tue Dec 01 2026"), "2026-12-01");
 });
 
+test("analytics reset clears event rows but preserves headers, contacts, and passkey properties", () => {
+    const rowsFor = (rows) => ({
+        rows,
+        getLastRow() {
+            return this.rows.length;
+        },
+        getLastColumn() {
+            return this.rows[0]?.length || 0;
+        },
+        getRange(startRow, startColumn, rowCount, columnCount) {
+            return {
+                clearContent: () => {
+                    for (let row = startRow - 1; row < startRow - 1 + rowCount; row++) {
+                        this.rows[row].splice(startColumn - 1, columnCount, ...Array(columnCount).fill(""));
+                    }
+                }
+            };
+        }
+    });
+    const analytics = rowsFor([
+        ["Timestamp", "Action", "Visitor ID"],
+        ["2026-12-20", "trackPageView", "visitor_1"],
+        ["2026-12-20", "trackPageView", "visitor_2"]
+    ]);
+    const daily = rowsFor([
+        ["Date", "Visitors", "Views"],
+        ["Sun Dec 20 2026", 2, 2]
+    ]);
+    const messages = rowsFor([
+        ["Timestamp", "Name", "Email", "Message", "Status"],
+        ["2026-12-20", "A visitor", "visitor@example.com", "Keep this", "pending"]
+    ]);
+    const properties = new Map([
+        ["ANALYTICS_SHEET_ID", "analytics-sheet"],
+        ["ANALYTICS_DASHBOARD_PASSKEYS", '[{"id":"keep-this-passkey"}]']
+    ]);
+    const appsScript = loadAppsScript({
+        PropertiesService: {
+            getScriptProperties: () => ({
+                getProperty: (name) => properties.get(name) || null
+            })
+        },
+        SpreadsheetApp: {
+            openById: (id) => {
+                assert.equal(id, "analytics-sheet");
+                return {
+                    getSheetByName: (name) => ({
+                        Analytics: analytics,
+                        Daily: daily
+                    })[name] || null
+                };
+            }
+        },
+        LockService: {
+            getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+        }
+    });
+
+    const result = JSON.parse(JSON.stringify(appsScript.resetAnalyticsData()));
+
+    assert.deepEqual(result, { Analytics: 2, Daily: 1 });
+    assert.deepEqual(analytics.rows[0], ["Timestamp", "Action", "Visitor ID"]);
+    assert.deepEqual(analytics.rows.slice(1), [["", "", ""], ["", "", ""]]);
+    assert.deepEqual(daily.rows, [["Date", "Visitors", "Views"], ["", "", ""]]);
+    assert.equal(messages.rows[1][3], "Keep this");
+    assert.equal(properties.get("ANALYTICS_DASHBOARD_PASSKEYS"), '[{"id":"keep-this-passkey"}]');
+});
+
+test("analytics reset fails safely when the analytics spreadsheet is not configured", () => {
+    const appsScript = loadAppsScript({
+        PropertiesService: {
+            getScriptProperties: () => ({ getProperty: () => null })
+        },
+        LockService: {
+            getScriptLock: () => ({ waitLock() {}, releaseLock() {} })
+        }
+    });
+
+    assert.throws(() => appsScript.resetAnalyticsData(), /ANALYTICS_SHEET_ID is not configured/);
+});
+
 test("dashboard passkey records and one-time challenges require the admin token", () => {
     const storedProperties = new Map([["ANALYTICS_ADMIN_TOKEN", "a".repeat(64)]]);
     const properties = {

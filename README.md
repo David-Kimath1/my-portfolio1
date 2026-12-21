@@ -41,6 +41,8 @@ The dashboard asks for the portfolio URL only as a report label; it does not scr
 
 Both sites are installable progressive web apps and adapt their layouts for phones and tablets. The portfolio keeps its DKM icon; Analytics has a separate chart icon. On Android/Chrome, open each HTTPS site and choose **Install app** or **Add to Home screen** from the browser menu. On iPhone/iPad, open each site in Safari, tap **Share**, then **Add to Home Screen**. The portfolio can open its cached app shell offline; contact submissions and live external content still need a connection. The analytics dashboard can open its cached interface offline, but signing in and loading reports require a connection.
 
+To start analytics history over, update the existing Apps Script project from [`apps-script/Code.gs`](./apps-script/Code.gs), save, select `resetAnalyticsData` in the function list, and click **Run**. Confirm the execution log reports the number of cleared rows. This permanently clears data rows from only the `Analytics` and `Daily` sheets, keeping their headers, contact messages, passkeys, and script settings. Redeploy a new web app version afterward so analytics tracking uses the updated script.
+
 ### Sign in with a passkey
 
 Open the dashboard's Vercel URL, enter the portfolio's HTTPS URL as the report label, then choose **Sign in with passkey**. Your device may ask for a fingerprint, face recognition, or screen-lock PIN. The biometric check happens locally; the site receives only a cryptographic proof. After signing in, use **Add passkey on this device** to register the device. You can add or remove passkeys under **Manage passkeys**.

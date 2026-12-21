@@ -672,7 +672,11 @@ function updateMessageStatus(timestamp, status) {
 }
 
 function handleAnalyticsTracking(data) {
+  const lock = LockService.getScriptLock();
+  let locked = false;
   try {
+    lock.waitLock(5000);
+    locked = true;
     const ss = getOrCreateSheet("ANALYTICS_SHEET_ID", "Portfolio Analytics");
     let sheet = ss.getSheetByName("Analytics");
 
@@ -712,6 +716,51 @@ function handleAnalyticsTracking(data) {
   } catch (error) {
     console.error("handleAnalyticsTracking error:", error);
     return output("Error: " + error.toString());
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function resetAnalyticsData() {
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    lock.waitLock(30000);
+    locked = true;
+
+    const spreadsheetId = PropertiesService.getScriptProperties().getProperty("ANALYTICS_SHEET_ID");
+    if (!spreadsheetId) throw new Error("ANALYTICS_SHEET_ID is not configured; no data was cleared.");
+
+    const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+    const analyticsSheet = spreadsheet.getSheetByName("Analytics");
+    if (!analyticsSheet) throw new Error("Analytics sheet was not found; no data was cleared.");
+
+    const sheets = [
+      { name: "Analytics", sheet: analyticsSheet },
+      { name: "Daily", sheet: spreadsheet.getSheetByName("Daily") }
+    ];
+    const clearedRows = {};
+    sheets.forEach(function (item) {
+      if (!item.sheet) {
+        clearedRows[item.name] = 0;
+        return;
+      }
+
+      const lastRow = item.sheet.getLastRow();
+      const lastColumn = item.sheet.getLastColumn();
+      clearedRows[item.name] = Math.max(0, lastRow - 1);
+      if (lastRow > 1 && lastColumn > 0) {
+        item.sheet.getRange(2, 1, lastRow - 1, lastColumn).clearContent();
+      }
+    });
+
+    console.log("Analytics data reset. Cleared data rows:", JSON.stringify(clearedRows));
+    return clearedRows;
+  } catch (error) {
+    console.error("resetAnalyticsData failed:", error);
+    throw error;
+  } finally {
+    if (locked) lock.releaseLock();
   }
 }
 
