@@ -8,10 +8,6 @@
     "build": "node scripts/build.js",
     "test": "node --test api/*.test.js tests/*.test.js lib/*.test.js"
   },
-  "dependencies": {
-    "@simplewebauthn/browser": "14.2.0",
-    "@simplewebauthn/server": "14.2.1"
-  },
   "devDependencies": {
     "esbuild": "0.28.2"
   }

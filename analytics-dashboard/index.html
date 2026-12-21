@@ -4,10 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="theme-color" content="#0b1220">
+    <meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#10111a" media="(prefers-color-scheme: dark)">
     <meta name="application-name" content="Portfolio Analytics">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>Portfolio Analytics</title>
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
@@ -19,69 +20,114 @@
     <main class="app-shell">
         <header class="topbar">
             <a class="brand" href="./" aria-label="Portfolio analytics home">
-                <span class="brand-mark">DK</span>
-                <span>Portfolio <strong>Analytics</strong></span>
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M4 17.5 9.2 12l3.2 3.1L20 7.5" />
+                        <path d="M14.8 7.5H20v5.2" />
+                    </svg>
+                </span>
+                <span class="brand-copy">David Kimathi <small>Analytics</small></span>
             </a>
-            <button class="button button-quiet" id="signOutButton" type="button" hidden>Sign out</button>
+            <div class="topbar-actions">
+                <span class="theme-note">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3.5" />
+                        <path d="M12 2.5v2m0 15v2m9.5-9.5h-2m-15 0h-2m16.2-6.7-1.4 1.4m-10.6 10.6-1.4 1.4m13.4 0-1.4-1.4M6.7 6.7 5.3 5.3" />
+                    </svg>
+                    <span>System theme</span>
+                </span>
+            </div>
         </header>
 
-        <section class="connect-panel" id="connectPanel" aria-labelledby="connectTitle">
-            <div class="connect-copy">
-                <p class="eyebrow">PRIVATE DASHBOARD</p>
-                <h1 id="connectTitle">See how your portfolio is performing.</h1>
-                <p>Sign in with a passkey on your device. Your fingerprint, face, or device PIN unlocks it locally; biometric data is never sent to this website.</p>
+        <section class="loading-panel" id="loadingPanel" role="status" aria-live="polite" aria-busy="true">
+            <div class="loading-animation" id="loadingAnimation" aria-hidden="true">
+                <!-- From Uiverse.io by fanishah - https://uiverse.io/fanishah/calm-dingo-24
+                     MIT License, Copyright (c) fanishah (fattah) -->
+                <svg class="analytics-bike-loader" viewBox="0 0 48 30" width="48" height="30">
+                    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1">
+                        <g transform="translate(9.5,19)">
+                            <circle class="analytics-bike-loader__tire" r="9" stroke-dasharray="56.549 56.549"></circle>
+                            <g class="analytics-bike-loader__spokes-spin" stroke-dasharray="31.416 31.416" stroke-dashoffset="-23.562">
+                                <circle class="analytics-bike-loader__spokes" r="5"></circle>
+                                <circle class="analytics-bike-loader__spokes" r="5" transform="rotate(180,0,0)"></circle>
+                            </g>
+                        </g>
+                        <g transform="translate(24,19)">
+                            <g class="analytics-bike-loader__pedals-spin" stroke-dasharray="25.133 25.133" stroke-dashoffset="-21.991" transform="rotate(67.5,0,0)">
+                                <circle class="analytics-bike-loader__pedals" r="4"></circle>
+                                <circle class="analytics-bike-loader__pedals" r="4" transform="rotate(180,0,0)"></circle>
+                            </g>
+                        </g>
+                        <g transform="translate(38.5,19)">
+                            <circle class="analytics-bike-loader__tire" r="9" stroke-dasharray="56.549 56.549"></circle>
+                            <g class="analytics-bike-loader__spokes-spin" stroke-dasharray="31.416 31.416" stroke-dashoffset="-23.562">
+                                <circle class="analytics-bike-loader__spokes" r="5"></circle>
+                                <circle class="analytics-bike-loader__spokes" r="5" transform="rotate(180,0,0)"></circle>
+                            </g>
+                        </g>
+                        <polyline class="analytics-bike-loader__seat" points="14 3,18 3" stroke-dasharray="5 5"></polyline>
+                        <polyline class="analytics-bike-loader__body" points="16 3,24 19,9.5 19,18 8,34 7,24 19" stroke-dasharray="79 79"></polyline>
+                        <path class="analytics-bike-loader__handlebars" d="m30,2h6s1,0,1,1-1,1-1,1" stroke-dasharray="10 10"></path>
+                        <polyline class="analytics-bike-loader__front" points="32.5 2,38.5 19" stroke-dasharray="19 19"></polyline>
+                    </g>
+                </svg>
             </div>
-            <div class="connect-form">
-                <label for="portfolioUrl">Portfolio website URL</label>
-                <input id="portfolioUrl" name="portfolioUrl" type="url" placeholder="https://your-portfolio.example" autocomplete="url" required>
-                <button class="button button-primary" id="passkeyButton" type="button">Sign in with passkey</button>
-                <p class="connect-status" id="connectStatus" role="status" aria-live="polite"></p>
-                <p class="privacy-note">If this device has no registered passkey, use the recovery password below. A device without a passkey is never let in automatically.</p>
-                <details class="recovery-panel" id="recoveryPanel">
-                    <summary>Use recovery password</summary>
-                    <form id="recoveryForm" class="recovery-form">
-                        <label for="username">Recovery username</label>
-                        <input id="username" name="username" type="text" autocomplete="username" required>
-                        <label for="password">Recovery password</label>
-                        <input id="password" name="password" type="password" autocomplete="current-password" required>
-                        <button class="button button-secondary" type="submit" id="recoveryButton">Sign in with recovery password</button>
-                    </form>
-                </details>
-                <details class="login-help">
-                    <summary>Forgot the recovery password?</summary>
-                    <p>In this dashboard's Vercel project, replace <code>ANALYTICS_DASHBOARD_USER</code> and <code>ANALYTICS_DASHBOARD_PASSWORD</code> under Settings → Environment Variables, then redeploy. Use recovery login to add a new passkey afterward.</p>
-                </details>
-            </div>
+            <p class="eyebrow"><span class="eyebrow-line"></span> PORTFOLIO ANALYTICS</p>
+            <h1 id="loadingTitle">Loading the latest activity</h1>
+            <p class="loading-message" id="loadingMessage">Connecting to your analytics data.</p>
+            <button class="button button-secondary retry-button" id="retryButton" type="button" hidden>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M20 7v5h-5M4 17v-5h5" />
+                    <path d="M5.7 9a7 7 0 0 1 11.6-2L20 12M4 12l2.7 5a7 7 0 0 0 11.6-2" />
+                </svg>
+                <span>Try again</span>
+            </button>
         </section>
 
         <section class="dashboard" id="dashboard" hidden aria-labelledby="dashboardTitle">
             <div class="dashboard-heading">
-                <div>
-                    <p class="eyebrow">YOUR PORTFOLIO</p>
+                <div class="dashboard-title">
+                    <p class="eyebrow"><span class="eyebrow-line"></span> PORTFOLIO PERFORMANCE</p>
                     <h1 id="dashboardTitle">Analytics overview</h1>
-                    <p class="site-label" id="siteLabel"></p>
+                    <p class="site-label"><span class="site-dot"></span><span id="siteLabel">my-portfolio1-weld.vercel.app</span></p>
                 </div>
                 <div class="toolbar">
                     <label class="sr-only" for="dateRange">Date range</label>
                     <select id="dateRange">
-                        <option value="7">Last 7 days</option>
-                        <option value="30" selected>Last 30 days</option>
+                        <option value="7" selected>Last 7 days</option>
+                        <option value="30">Last 30 days</option>
                         <option value="90">Last 90 days</option>
                     </select>
-                    <button class="button button-secondary" id="exportCsvButton" type="button">Download CSV</button>
-                    <button class="button button-secondary" id="exportPdfButton" type="button">Save as PDF</button>
+                    <button class="button button-secondary" id="exportCsvButton" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" />
+                        </svg>
+                        <span>Export CSV</span>
+                    </button>
+                    <button class="button button-secondary" id="exportPdfButton" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M7 8V3h10v5M6 17H4V9h16v8h-2m-11-3h10v7H7z" />
+                            <path d="M17 11h.01" />
+                        </svg>
+                        <span>Save PDF</span>
+                    </button>
                 </div>
             </div>
 
-            <p class="dashboard-status" id="dashboardStatus" role="status" aria-live="polite"></p>
-
-            <div class="passkey-controls" id="passkeyControls" hidden>
-                <button class="button button-secondary" id="addPasskeyButton" type="button">Add passkey on this device</button>
-                <details class="passkey-manager">
-                    <summary>Manage passkeys</summary>
-                    <div class="passkey-list" id="passkeyList"></div>
-                </details>
-                <p class="passkey-status" id="passkeyStatus" role="status" aria-live="polite"></p>
+            <div class="live-toolbar">
+                <div class="live-state">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span class="live-label">Live updates</span>
+                    <span class="live-divider" aria-hidden="true"></span>
+                    <p class="dashboard-status" id="dashboardStatus" role="status" aria-live="off">Waiting for the first update</p>
+                </div>
+                <button class="button button-quiet refresh-button" id="refreshButton" type="button" aria-label="Refresh analytics now">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M20 7v5h-5M4 17v-5h5" />
+                        <path d="M5.7 9a7 7 0 0 1 11.6-2L20 12M4 12l2.7 5a7 7 0 0 0 11.6-2" />
+                    </svg>
+                    <span>Refresh</span>
+                </button>
             </div>
 
             <div class="metrics-grid" id="metricsGrid"></div>
@@ -89,10 +135,14 @@
             <section class="panel trend-panel" aria-labelledby="trendTitle">
                 <div class="panel-heading">
                     <div>
+                        <p class="panel-kicker">AUDIENCE</p>
                         <h2 id="trendTitle">Visits over time</h2>
                         <p>Sessions and page views by day</p>
                     </div>
-                    <div class="chart-legend"><span><i class="legend-sessions"></i> Sessions</span><span><i class="legend-views"></i> Page views</span></div>
+                    <div class="chart-legend">
+                        <span><i class="legend-sessions"></i> Sessions</span>
+                        <span><i class="legend-views"></i> Page views</span>
+                    </div>
                 </div>
                 <div class="chart-wrap"><canvas id="trendChart" role="img" aria-label="Sessions and page views over time"></canvas></div>
                 <p class="chart-empty" id="chartEmpty" hidden>No visit data for this date range yet.</p>
@@ -100,43 +150,43 @@
 
             <div class="breakdown-grid">
                 <section class="panel" aria-labelledby="trafficTitle">
-                    <div class="panel-heading"><div><h2 id="trafficTitle">Traffic sources</h2><p>Where visitors came from</p></div></div>
+                    <div class="panel-heading"><div><p class="panel-kicker">DISCOVERY</p><h2 id="trafficTitle">Traffic sources</h2><p>Where visitors came from</p></div></div>
                     <div class="breakdown-list" id="referrerBreakdown"></div>
                 </section>
                 <section class="panel" aria-labelledby="devicesTitle">
-                    <div class="panel-heading"><div><h2 id="devicesTitle">Devices</h2><p>Device categories</p></div></div>
+                    <div class="panel-heading"><div><p class="panel-kicker">TECHNOLOGY</p><h2 id="devicesTitle">Devices</h2><p>Device categories</p></div></div>
                     <div class="breakdown-list" id="deviceBreakdown"></div>
                 </section>
                 <section class="panel" aria-labelledby="browsersTitle">
-                    <div class="panel-heading"><div><h2 id="browsersTitle">Browsers</h2><p>Browser categories</p></div></div>
+                    <div class="panel-heading"><div><p class="panel-kicker">TECHNOLOGY</p><h2 id="browsersTitle">Browsers</h2><p>Browser categories</p></div></div>
                     <div class="breakdown-list" id="browserBreakdown"></div>
                 </section>
                 <section class="panel" aria-labelledby="pagesTitle">
-                    <div class="panel-heading"><div><h2 id="pagesTitle">Popular pages</h2><p>Most viewed portfolio pages</p></div></div>
+                    <div class="panel-heading"><div><p class="panel-kicker">CONTENT</p><h2 id="pagesTitle">Popular pages</h2><p>Most viewed portfolio pages</p></div></div>
                     <div class="breakdown-list" id="pageBreakdown"></div>
                 </section>
                 <section class="panel" aria-labelledby="cvTitle">
-                    <div class="panel-heading"><div><h2 id="cvTitle">CV engagement</h2><p>Clicks to open or download the CV</p></div></div>
+                    <div class="panel-heading"><div><p class="panel-kicker">ENGAGEMENT</p><h2 id="cvTitle">CV engagement</h2><p>Clicks to open or download the CV</p></div></div>
                     <div class="breakdown-list" id="cvBreakdown"></div>
                 </section>
                 <section class="panel" aria-labelledby="contactTitle">
-                    <div class="panel-heading"><div><h2 id="contactTitle">Contact conversions</h2><p>Successful contact form submissions</p></div></div>
+                    <div class="panel-heading"><div><p class="panel-kicker">CONVERSIONS</p><h2 id="contactTitle">Contact conversions</h2><p>Successful contact form submissions</p></div></div>
                     <div class="breakdown-list" id="contactBreakdown"></div>
                 </section>
                 <section class="panel" aria-labelledby="outboundTitle">
-                    <div class="panel-heading"><div><h2 id="outboundTitle">External link clicks</h2><p>Links to GitHub and other websites</p></div></div>
+                    <div class="panel-heading"><div><p class="panel-kicker">ENGAGEMENT</p><h2 id="outboundTitle">External link clicks</h2><p>Clicks to GitHub and other websites</p></div></div>
                     <div class="breakdown-list" id="outboundBreakdown"></div>
                 </section>
                 <section class="panel" aria-labelledby="sectionsTitle">
-                    <div class="panel-heading"><div><h2 id="sectionsTitle">Section engagement</h2><p>Portfolio sections visitors reached</p></div></div>
+                    <div class="panel-heading"><div><p class="panel-kicker">ENGAGEMENT</p><h2 id="sectionsTitle">Section engagement</h2><p>Portfolio sections visitors reached</p></div></div>
                     <div class="breakdown-list" id="sectionBreakdown"></div>
                 </section>
             </div>
 
             <footer class="dashboard-footer">
                 <span id="reportPeriod"></span>
-                <span>Visitor counts are approximate and based on browser storage.</span>
-                <span>Sign-in expires after 8 hours. Sign out when finished.</span>
+                <span>Updates automatically while this dashboard is open.</span>
+                <span>Aggregate traffic data only; contact details are excluded.</span>
             </footer>
         </section>
     </main>

@@ -1,24 +1,23 @@
-import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-
-const connectPanel = document.getElementById("connectPanel");
-const connectStatus = document.getElementById("connectStatus");
-const portfolioUrlInput = document.getElementById("portfolioUrl");
-const passkeyButton = document.getElementById("passkeyButton");
-const recoveryForm = document.getElementById("recoveryForm");
-const recoveryButton = document.getElementById("recoveryButton");
+const loadingPanel = document.getElementById("loadingPanel");
+const loadingAnimation = document.getElementById("loadingAnimation");
+const loadingTitle = document.getElementById("loadingTitle");
+const loadingMessage = document.getElementById("loadingMessage");
+const retryButton = document.getElementById("retryButton");
 const dashboard = document.getElementById("dashboard");
 const dashboardStatus = document.getElementById("dashboardStatus");
 const dateRangeSelect = document.getElementById("dateRange");
-const signOutButton = document.getElementById("signOutButton");
-const passkeyControls = document.getElementById("passkeyControls");
-const passkeyStatus = document.getElementById("passkeyStatus");
-const passkeyList = document.getElementById("passkeyList");
-const addPasskeyButton = document.getElementById("addPasskeyButton");
+const refreshButton = document.getElementById("refreshButton");
+const liveToolbar = document.querySelector(".live-toolbar");
 
-let currentSiteUrl = "";
+const PORTFOLIO_URL = "https://my-portfolio1-weld.vercel.app";
+const LIVE_REFRESH_INTERVAL = 15_000;
 let currentReport = null;
-let currentAuthMethod = "";
-let sessionLockTimer = 0;
+let dashboardActive = false;
+let liveRefreshTimer = 0;
+let reportRefreshInProgress = false;
+let reportRefreshQueued = false;
+let lastReportUpdatedAt = null;
+let initialLoadInProgress = false;
 
 function localDateString(date) {
     const year = date.getFullYear();
@@ -40,50 +39,6 @@ function setStatus(element, message, state = "") {
     else element.removeAttribute("data-state");
 }
 
-function savePortfolioUrl(value) {
-    try {
-        localStorage.setItem("portfolio-analytics-site-url", value);
-    } catch (error) {
-        console.warn("Could not save the portfolio label on this device.", error);
-    }
-}
-
-function returnToLogin(message) {
-    window.clearTimeout(sessionLockTimer);
-    sessionLockTimer = 0;
-    currentAuthMethod = "";
-    currentReport = null;
-    dashboard.hidden = true;
-    connectPanel.hidden = false;
-    signOutButton.hidden = true;
-    passkeyControls.hidden = true;
-    setStatus(connectStatus, message, "error");
-}
-
-async function authRequest(action, data = {}) {
-    const response = await fetch("./api/auth", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json"
-        },
-        body: JSON.stringify({ action, ...data }),
-        cache: "no-store"
-    });
-    let result;
-    try {
-        result = await response.json();
-    } catch {
-        throw new Error("The authentication service returned an unreadable response.");
-    }
-    if (!response.ok) {
-        const error = new Error(result.message || "Dashboard authentication failed.");
-        error.status = response.status;
-        throw error;
-    }
-    return result;
-}
-
 async function fetchReport(range) {
     const response = await fetch("./api/analytics", {
         method: "POST",
@@ -102,157 +57,126 @@ async function fetchReport(range) {
         throw new Error("The analytics service returned an unreadable response.");
     }
 
-    if (response.status === 401) {
-        const error = new Error("Your session expired. Sign in again.");
-        error.status = 401;
-        throw error;
-    }
     if (!response.ok) throw new Error(result.message || "Analytics could not be loaded.");
     return result;
 }
 
-function getPortfolioUrl() {
+function showLoadingError(error) {
+    dashboardActive = false;
+    stopLiveRefresh();
+    loadingPanel.hidden = false;
+    loadingPanel.setAttribute("data-state", "error");
+    loadingPanel.setAttribute("aria-busy", "false");
+    loadingAnimation.hidden = true;
+    loadingTitle.textContent = "Analytics could not be loaded";
+    loadingMessage.textContent = error.message || "The analytics service is temporarily unavailable.";
+    retryButton.hidden = false;
+}
+
+async function loadDashboard() {
+    if (initialLoadInProgress) return;
+    initialLoadInProgress = true;
+    dashboardActive = false;
+    stopLiveRefresh();
+    dashboard.hidden = true;
+    loadingPanel.hidden = false;
+    loadingPanel.removeAttribute("data-state");
+    loadingPanel.setAttribute("aria-busy", "true");
+    loadingAnimation.hidden = false;
+    loadingTitle.textContent = "Loading the latest activity";
+    loadingMessage.textContent = "Connecting to your analytics data.";
+    retryButton.hidden = true;
+    retryButton.disabled = true;
+
     try {
-        const siteUrl = new URL(portfolioUrlInput.value.trim());
-        if (siteUrl.protocol !== "https:") throw new Error("Use your live HTTPS portfolio URL.");
-        return siteUrl.origin;
+        currentReport = await fetchReport(getDateRange(Number(dateRangeSelect.value)));
+        document.getElementById("siteLabel").textContent = new URL(PORTFOLIO_URL).hostname;
+        renderReport(currentReport);
+        lastReportUpdatedAt = new Date();
+        updateDashboardTimestamp();
+        loadingPanel.hidden = true;
+        dashboard.hidden = false;
+        dashboardActive = true;
+        startLiveRefresh();
     } catch (error) {
-        if (error instanceof TypeError) throw new Error("Enter a valid website URL.");
-        throw error;
+        showLoadingError(error);
+    } finally {
+        initialLoadInProgress = false;
+        retryButton.disabled = false;
     }
 }
 
-async function showDashboard(authMethod) {
-    currentAuthMethod = authMethod;
-    const range = getDateRange(Number(dateRangeSelect.value));
-    currentReport = await fetchReport(range);
-    window.clearTimeout(sessionLockTimer);
-    sessionLockTimer = window.setTimeout(
-        () => returnToLogin("Your session expired. Sign in again."),
-        8 * 60 * 60 * 1000
+function formatUpdatedTime(date) {
+    return new Intl.DateTimeFormat(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit"
+    }).format(date);
+}
+
+function updateDashboardTimestamp() {
+    if (!lastReportUpdatedAt) return;
+    setStatus(
+        dashboardStatus,
+        `Updated at ${formatUpdatedTime(lastReportUpdatedAt)} - refreshes every ${LIVE_REFRESH_INTERVAL / 1000}s`
     );
-    connectPanel.hidden = true;
-    dashboard.hidden = false;
-    signOutButton.hidden = false;
-    passkeyControls.hidden = false;
-    document.getElementById("siteLabel").textContent = currentSiteUrl;
-    renderReport(currentReport);
-    setStatus(dashboardStatus, `Updated for ${currentReport.from} to ${currentReport.to}.`);
-    await refreshPasskeyList();
 }
 
-async function signInWithPasskey() {
-    passkeyButton.disabled = true;
-    setStatus(connectStatus, "Waiting for your device…");
+function stopLiveRefresh() {
+    window.clearTimeout(liveRefreshTimer);
+    liveRefreshTimer = 0;
+}
+
+function scheduleLiveRefresh() {
+    stopLiveRefresh();
+    if (!dashboardActive || document.hidden) return;
+    liveRefreshTimer = window.setTimeout(() => {
+        liveRefreshTimer = 0;
+        void refreshDashboard({ quiet: true });
+    }, LIVE_REFRESH_INTERVAL);
+}
+
+function startLiveRefresh() {
+    stopLiveRefresh();
+    scheduleLiveRefresh();
+}
+
+async function refreshDashboard({ quiet = false } = {}) {
+    if (!dashboardActive) return;
+    if (reportRefreshInProgress) {
+        reportRefreshQueued = true;
+        return;
+    }
+
+    reportRefreshInProgress = true;
+    refreshButton.classList.add("is-refreshing");
+    dashboardStatus.setAttribute("aria-busy", "true");
+    liveToolbar.removeAttribute("data-state");
+    if (!quiet) setStatus(dashboardStatus, "Refreshing analytics...");
+
     try {
-        currentSiteUrl = getPortfolioUrl();
-        const { options, challengeId } = await authRequest("passkey-options");
-        const response = await startAuthentication({ optionsJSON: options });
-        const result = await authRequest("passkey-verify", { challengeId, response });
-        savePortfolioUrl(currentSiteUrl);
-        await showDashboard(result.method);
+        currentReport = await fetchReport(getDateRange(Number(dateRangeSelect.value)));
+        renderReport(currentReport);
+        lastReportUpdatedAt = new Date();
+        updateDashboardTimestamp();
     } catch (error) {
-        setStatus(connectStatus, error.message, "error");
+        const lastUpdated = lastReportUpdatedAt
+            ? ` Last successful update: ${formatUpdatedTime(lastReportUpdatedAt)}.`
+            : "";
+        setStatus(dashboardStatus, `Refresh failed; showing the previous data.${lastUpdated}`, "error");
+        liveToolbar.setAttribute("data-state", "error");
     } finally {
-        passkeyButton.disabled = false;
-    }
-}
-
-async function signInWithRecovery(event) {
-    event.preventDefault();
-    recoveryButton.disabled = true;
-    setStatus(connectStatus, "Checking recovery credentials…");
-    try {
-        currentSiteUrl = getPortfolioUrl();
-        const formData = new FormData(recoveryForm);
-        const result = await authRequest("recovery-login", {
-            username: String(formData.get("username")),
-            password: String(formData.get("password"))
-        });
-        recoveryForm.reset();
-        document.getElementById("recoveryPanel").open = false;
-        savePortfolioUrl(currentSiteUrl);
-        await showDashboard(result.method);
-    } catch (error) {
-        setStatus(connectStatus, error.message, "error");
-    } finally {
-        recoveryButton.disabled = false;
-    }
-}
-
-function restorePortfolioUrl() {
-    try {
-        portfolioUrlInput.value = localStorage.getItem("portfolio-analytics-site-url") || "";
-    } catch (error) {
-        console.warn("Could not restore the portfolio label on this device.", error);
-    }
-}
-
-async function refreshPasskeyList() {
-    try {
-        const result = await authRequest("list-passkeys");
-        passkeyList.replaceChildren();
-        if (!result.passkeys.length) {
-            const empty = document.createElement("p");
-            empty.className = "empty-breakdown";
-            empty.textContent = "No passkeys are registered yet. Add one for fingerprint, face, or device-PIN sign-in.";
-            passkeyList.append(empty);
-            setStatus(passkeyStatus, "You signed in with recovery. Add a passkey for quicker sign-in.");
-            return;
+        reportRefreshInProgress = false;
+        refreshButton.classList.remove("is-refreshing");
+        dashboardStatus.removeAttribute("aria-busy");
+        if (dashboardActive) {
+            if (reportRefreshQueued) {
+                reportRefreshQueued = false;
+                void refreshDashboard();
+            } else {
+                scheduleLiveRefresh();
+            }
         }
-
-        result.passkeys.forEach((passkey) => {
-            const row = document.createElement("div");
-            row.className = "passkey-row";
-            const label = document.createElement("span");
-            label.textContent = passkey.label || "Device passkey";
-            const removeButton = document.createElement("button");
-            removeButton.className = "button button-quiet";
-            removeButton.type = "button";
-            removeButton.textContent = "Remove";
-            removeButton.setAttribute("aria-label", `Remove ${label.textContent}`);
-            removeButton.addEventListener("click", () => removePasskey(passkey.id, label.textContent));
-            row.append(label, removeButton);
-            passkeyList.append(row);
-        });
-        setStatus(passkeyStatus, "");
-    } catch (error) {
-        if (error.status === 401) returnToLogin("Your session expired. Sign in again.");
-        else setStatus(passkeyStatus, error.message, "error");
-    }
-}
-
-async function registerPasskey() {
-    addPasskeyButton.disabled = true;
-    setStatus(passkeyStatus, "Waiting for your device to create a passkey…");
-    try {
-        const { options, challengeId } = await authRequest("registration-options");
-        const response = await startRegistration({ optionsJSON: options });
-        await authRequest("registration-verify", {
-            challengeId,
-            response,
-            label: "This device"
-        });
-        await refreshPasskeyList();
-        setStatus(passkeyStatus, "Passkey added. You can now sign in with this device.");
-    } catch (error) {
-        if (error.status === 401) returnToLogin("Your session expired. Sign in again.");
-        else setStatus(passkeyStatus, error.message, "error");
-    } finally {
-        addPasskeyButton.disabled = false;
-    }
-}
-
-async function removePasskey(id, label) {
-    if (!window.confirm(`Remove the passkey "${label}"? You can add it again after signing in with recovery.`)) return;
-    setStatus(passkeyStatus, "Removing passkey…");
-    try {
-        await authRequest("remove-passkey", { id });
-        await refreshPasskeyList();
-        setStatus(passkeyStatus, "Passkey removed.");
-    } catch (error) {
-        if (error.status === 401) returnToLogin("Your session expired. Sign in again.");
-        else setStatus(passkeyStatus, error.message, "error");
     }
 }
 
@@ -347,6 +271,11 @@ function renderTrend(dailyVisits) {
     const width = Math.max(300, canvas.clientWidth);
     const height = Math.max(180, canvas.clientHeight);
     const ratio = window.devicePixelRatio || 1;
+    const theme = getComputedStyle(document.documentElement);
+    const chartGrid = theme.getPropertyValue("--chart-grid").trim();
+    const chartText = theme.getPropertyValue("--chart-text").trim();
+    const accent = theme.getPropertyValue("--accent").trim();
+    const mint = theme.getPropertyValue("--mint").trim();
     canvas.width = width * ratio;
     canvas.height = height * ratio;
     canvasContext.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -368,12 +297,12 @@ function renderTrend(dailyVisits) {
     for (let step = 0; step <= 4; step++) {
         const y = padding.top + chartHeight * step / 4;
         const value = Math.round(maxValue * (4 - step) / 4);
-        canvasContext.strokeStyle = "rgba(72, 179, 231, 0.11)";
+        canvasContext.strokeStyle = chartGrid;
         canvasContext.beginPath();
         canvasContext.moveTo(padding.left, y);
         canvasContext.lineTo(width - padding.right, y);
         canvasContext.stroke();
-        canvasContext.fillStyle = "#8192a8";
+        canvasContext.fillStyle = chartText;
         canvasContext.textAlign = "right";
         canvasContext.fillText(String(value), padding.left - 7, y);
     }
@@ -385,18 +314,18 @@ function renderTrend(dailyVisits) {
         const x = values.length === 1
             ? padding.left + chartWidth / 2
             : padding.left + index * chartWidth / (values.length - 1);
-        canvasContext.strokeStyle = "rgba(72, 179, 231, 0.07)";
+        canvasContext.strokeStyle = chartGrid;
         canvasContext.beginPath();
         canvasContext.moveTo(x, padding.top);
         canvasContext.lineTo(x, padding.top + chartHeight);
         canvasContext.stroke();
-        canvasContext.fillStyle = "#8192a8";
+        canvasContext.fillStyle = chartText;
         canvasContext.textAlign = "center";
         canvasContext.fillText(item.date.slice(5).replace("-", "/"), x, height - 12);
     });
 
     const baseline = padding.top + chartHeight;
-    canvasContext.strokeStyle = "rgba(44, 197, 235, 0.48)";
+    canvasContext.strokeStyle = accent;
     canvasContext.lineWidth = 1;
     canvasContext.beginPath();
     canvasContext.moveTo(padding.left, padding.top);
@@ -404,7 +333,7 @@ function renderTrend(dailyVisits) {
     canvasContext.lineTo(width - padding.right, baseline);
     canvasContext.stroke();
 
-    canvasContext.fillStyle = "#51dcf4";
+    canvasContext.fillStyle = accent;
     canvasContext.beginPath();
     canvasContext.moveTo(padding.left - 4, padding.top + 7);
     canvasContext.lineTo(padding.left, padding.top);
@@ -440,14 +369,16 @@ function renderTrend(dailyVisits) {
     const pageViewPoints = pointsFor("pageViews");
     const sessionPoints = pointsFor("sessions");
     const areaGradient = canvasContext.createLinearGradient(0, padding.top, 0, baseline);
-    areaGradient.addColorStop(0, "rgba(48, 219, 239, 0.2)");
-    areaGradient.addColorStop(1, "rgba(48, 219, 239, 0)");
+    areaGradient.addColorStop(0, mint);
+    areaGradient.addColorStop(1, "transparent");
     traceSmoothLine(sessionPoints);
     canvasContext.lineTo(sessionPoints[sessionPoints.length - 1].x, baseline);
     canvasContext.lineTo(sessionPoints[0].x, baseline);
     canvasContext.closePath();
     canvasContext.fillStyle = areaGradient;
+    canvasContext.globalAlpha = 0.18;
     canvasContext.fill();
+    canvasContext.globalAlpha = 1;
 
     const drawSeries = (points, colors, glow, lineWidth, blur) => {
         const gradient = canvasContext.createLinearGradient(padding.left, 0, width - padding.right, 0);
@@ -465,8 +396,8 @@ function renderTrend(dailyVisits) {
         canvasContext.shadowBlur = 0;
     };
 
-    drawSeries(pageViewPoints, ["#2378e7", "#31b9f1", "#367adf"], "rgba(36, 143, 255, 0.58)", 2, 8);
-    drawSeries(sessionPoints, ["#33b8ff", "#45f0e2", "#2ed8f4"], "rgba(37, 222, 245, 0.84)", 2.8, 15);
+    drawSeries(pageViewPoints, [accent, accent, accent], accent, 2, 7);
+    drawSeries(sessionPoints, [mint, mint, mint], mint, 2.8, 12);
 
     const peakIndex = sessionPoints.reduce((highest, point, index, list) =>
         point.value > list[highest].value ? index : highest, 0);
@@ -478,17 +409,17 @@ function renderTrend(dailyVisits) {
     markerIndexes.forEach((index) => {
         const point = sessionPoints[index];
         const glow = canvasContext.createRadialGradient(point.x, point.y, 1, point.x, point.y, 11);
-        glow.addColorStop(0, "rgba(104, 255, 245, 0.65)");
-        glow.addColorStop(1, "rgba(104, 255, 245, 0)");
+        glow.addColorStop(0, mint);
+        glow.addColorStop(1, "transparent");
         canvasContext.fillStyle = glow;
         canvasContext.beginPath();
         canvasContext.arc(point.x, point.y, 11, 0, Math.PI * 2);
         canvasContext.fill();
-        canvasContext.fillStyle = "#eaffff";
+        canvasContext.fillStyle = theme.getPropertyValue("--panel").trim();
         canvasContext.beginPath();
         canvasContext.arc(point.x, point.y, 3.2, 0, Math.PI * 2);
         canvasContext.fill();
-        canvasContext.strokeStyle = "#40e9f4";
+        canvasContext.strokeStyle = mint;
         canvasContext.lineWidth = 1.4;
         canvasContext.stroke();
     });
@@ -512,7 +443,7 @@ function csvCell(value) {
 function downloadCsv() {
     if (!currentReport) return;
     const rows = [
-        ["Portfolio analytics report", currentSiteUrl],
+        ["Portfolio analytics report", PORTFOLIO_URL],
         ["From", currentReport.from],
         ["To", currentReport.to],
         [],
@@ -553,54 +484,26 @@ function downloadCsv() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-passkeyButton.addEventListener("click", signInWithPasskey);
-recoveryForm.addEventListener("submit", signInWithRecovery);
-addPasskeyButton.addEventListener("click", registerPasskey);
-
-dateRangeSelect.addEventListener("change", async () => {
-    if (!currentAuthMethod) return;
-    dashboardStatus.setAttribute("aria-busy", "true");
-    setStatus(dashboardStatus, "Updating report…");
-    try {
-        currentReport = await fetchReport(getDateRange(Number(dateRangeSelect.value)));
-        renderReport(currentReport);
-        setStatus(dashboardStatus, `Updated for ${currentReport.from} to ${currentReport.to}.`);
-    } catch (error) {
-        if (error.status === 401) returnToLogin(error.message);
-        else setStatus(dashboardStatus, error.message, "error");
-    } finally {
-        dashboardStatus.removeAttribute("aria-busy");
-    }
-});
+dateRangeSelect.addEventListener("change", () => void refreshDashboard());
+refreshButton.addEventListener("click", () => void refreshDashboard());
+retryButton.addEventListener("click", () => void loadDashboard());
 
 document.getElementById("exportCsvButton").addEventListener("click", downloadCsv);
 document.getElementById("exportPdfButton").addEventListener("click", () => window.print());
-signOutButton.addEventListener("click", async () => {
-    let logoutError = "";
-    try {
-        await authRequest("logout");
-    } catch (error) {
-        logoutError = error.message;
+
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        stopLiveRefresh();
+    } else if (dashboardActive) {
+        void refreshDashboard({ quiet: true });
     }
-    currentAuthMethod = "";
-    window.clearTimeout(sessionLockTimer);
-    sessionLockTimer = 0;
-    currentReport = null;
-    currentSiteUrl = "";
-    dashboard.hidden = true;
-    connectPanel.hidden = false;
-    signOutButton.hidden = true;
-    passkeyControls.hidden = true;
-    recoveryForm.reset();
-    document.getElementById("recoveryPanel").open = false;
-    setStatus(connectStatus, logoutError, logoutError ? "error" : "");
 });
 
 window.addEventListener("resize", () => {
     if (currentReport) renderTrend(currentReport.dailyVisits);
 });
 
-restorePortfolioUrl();
+void loadDashboard();
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
     navigator.serviceWorker.register("./sw.js")

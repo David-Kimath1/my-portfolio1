@@ -1,5 +1,16 @@
 const { callAppsScript, getAppsScriptUrl } = require("../lib/apps-script");
-const { getAuthConfiguration, getSession, hasExpectedOrigin } = require("../lib/session");
+
+function getDashboardOrigin() {
+    const origin = process.env.ANALYTICS_DASHBOARD_ORIGIN || process.env.WEBAUTHN_ORIGIN;
+    if (!origin) return "";
+
+    try {
+        const parsed = new URL(origin);
+        return parsed.protocol === "https:" && parsed.origin === origin ? origin : "";
+    } catch {
+        return "";
+    }
+}
 
 function respond(res, statusCode, payload) {
     res.statusCode = statusCode;
@@ -42,23 +53,19 @@ module.exports = async function dashboardAnalyticsHandler(req, res) {
         return respond(res, 405, { message: "Method not allowed." });
     }
 
-    const config = getAuthConfiguration();
+    const dashboardOrigin = getDashboardOrigin();
     if (
-        !config ||
+        !dashboardOrigin ||
         !process.env.ANALYTICS_ADMIN_TOKEN ||
         process.env.ANALYTICS_ADMIN_TOKEN.length < 32 ||
         !getAppsScriptUrl()
     ) {
-        console.error("Dashboard API is missing valid authentication or Apps Script configuration.");
-        return respond(res, 500, { message: "Analytics access is not configured." });
+        console.error("Dashboard API is missing valid origin or Apps Script configuration.");
+        return respond(res, 500, { message: "Analytics is not configured." });
     }
-    if (!hasExpectedOrigin(req, config)) {
+    if (req.headers?.origin !== dashboardOrigin) {
         return respond(res, 403, { message: "Requests must come from the dashboard." });
     }
-    if (!getSession(req, config)) {
-        return respond(res, 401, { message: "Authentication required." });
-    }
-
     const dateRange = parseDateRange(req.body);
     if (!dateRange) return respond(res, 400, { message: "Invalid date range." });
 
