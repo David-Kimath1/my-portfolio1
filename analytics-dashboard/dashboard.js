@@ -108,7 +108,7 @@ async function loadDashboard() {
 
 function formatUpdatedTime(date) {
     return new Intl.DateTimeFormat(undefined, {
-        hour: "numeric",
+        hour: "2-digit",
         minute: "2-digit",
         second: "2-digit"
     }).format(date);
@@ -204,7 +204,7 @@ function renderMetrics(summary) {
         renderMetric("Page views", formatNumber(summary.pageViews), "Portfolio page loads"),
         renderMetric("CV clicks", formatNumber(summary.cvClicks), `${formatNumber(summary.cvUniqueVisitors)} ${Number(summary.cvUniqueVisitors) === 1 ? "visitor" : "visitors"} clicked`),
         renderMetric("Contact submissions", formatNumber(summary.contactSubmissions), `${formatNumber(summary.contactUniqueVisitors)} ${Number(summary.contactUniqueVisitors) === 1 ? "visitor" : "visitors"} submitted`),
-        renderMetric("Avg. time engaged", formatDuration(summary.averageTimeSpentSeconds), "For visits with a time event")
+        renderMetric("Avg. time used", formatDuration(summary.averageTimeSpentSeconds), "For visits with a time event")
     );
 }
 
@@ -431,9 +431,13 @@ function formatNumber(value) {
 }
 
 function formatDuration(seconds) {
-    const total = Math.max(0, Number(seconds) || 0);
-    if (total < 60) return `${total}s`;
-    return `${Math.floor(total / 60)}m ${total % 60}s`;
+    const total = Math.floor(Math.max(0, Number(seconds) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const remainder = total % 60;
+    return [hours, minutes, remainder]
+        .map((part) => String(part).padStart(2, "0"))
+        .join(":");
 }
 
 function csvCell(value) {

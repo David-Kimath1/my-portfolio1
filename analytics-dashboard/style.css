@@ -50,7 +50,7 @@ MIT License, Copyright (c) fanishah (fattah)
 * { box-sizing: border-box; }
 
 body {
-    min-width: 320px;
+    min-width: 0;
     min-height: 100vh;
     min-height: 100dvh;
     margin: 0;
@@ -246,6 +246,7 @@ svg {
         animation-duration: 6s;
         animation-iteration-count: 1;
     }
+    .live-indicator::before { animation: none; }
 }
 
 .eyebrow {
@@ -367,11 +368,44 @@ svg {
     background: var(--surface);
 }
 .live-state { min-width: 0; gap: 9px; }
-.live-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 4px var(--mint-soft); }
+.live-indicator {
+    position: relative;
+    display: block;
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+    color: #60a5fa;
+}
+.live-indicator::before,
+.live-indicator::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 50%;
+    content: "";
+    transform: translate(-50%, -50%);
+}
+.live-indicator::before {
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid currentColor;
+    animation: live-indicator-pulse 1.3s ease-in-out infinite;
+}
+.live-indicator::after {
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+    box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+}
+@keyframes live-indicator-pulse {
+    50% { opacity: 0.55; transform: translate(-50%, -50%) scale(1.2); }
+}
 .live-label { color: var(--mint); font-size: 11px; font-weight: 750; white-space: nowrap; }
 .live-divider { width: 1px; height: 18px; background: var(--line); }
 .dashboard-status { min-width: 0; overflow: hidden; margin: 0; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.live-toolbar[data-state="error"] .live-dot { background: var(--danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 15%, transparent); }
+.live-toolbar[data-state="error"] .live-indicator { color: var(--danger); }
+.live-toolbar[data-state="error"] .live-indicator::before { animation: none; }
+.live-toolbar[data-state="error"] .live-indicator::after { box-shadow: none; }
 .live-toolbar[data-state="error"] .live-label { color: var(--danger); }
 .refresh-button { min-height: 36px; flex: 0 0 auto; padding: 0 11px; font-size: 11px; }
 .refresh-button svg { width: 15px; height: 15px; }
@@ -455,7 +489,7 @@ svg {
 
 @media (max-width: 600px) {
     .app-shell {
-        width: min(100% - 28px, 500px);
+        width: calc(100% - 28px);
         padding-top: max(14px, env(safe-area-inset-top));
         padding-bottom: max(28px, env(safe-area-inset-bottom));
     }
