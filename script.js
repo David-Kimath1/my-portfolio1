@@ -345,7 +345,7 @@ document.addEventListener("DOMContentLoaded", () => {
             setSubmitting(true);
             const submissionStartedAt = performance.now();
 
-            fetch(contactForm.dataset.endpoint || contactForm.action, {
+            fetch(contactForm.dataset.endpoint || contactForm.getAttribute("action") || "/api/contact", {
                 method: "POST",
                 headers: {
                     "Accept": "application/json",
