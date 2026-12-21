@@ -123,7 +123,36 @@ test("does not report success when Apps Script fails to save the message", async
     assert.deepEqual(JSON.parse(response.body), {
         success: false,
         saved: false,
-        message: "Your message could not be saved."
+        code: "CONTACT_UPSTREAM_REJECTED",
+        message: "Your message could not be saved. Reference: CONTACT_UPSTREAM_REJECTED."
+    });
+});
+
+test("returns a safe Apps Script save stage for the sender to report", async () => {
+    process.env.APPS_SCRIPT_URL = "https://script.google.com/macros/s/test-deployment/exec";
+    process.env.ANALYTICS_ADMIN_TOKEN = testAdminToken;
+    global.fetch = async () => ({
+        ok: true,
+        text: async () => JSON.stringify({
+            success: false,
+            saved: false,
+            code: "CONTACT_WRITE_MESSAGE_ROW",
+            message: "The message was not saved. Reference: CONTACT_WRITE_MESSAGE_ROW."
+        })
+    });
+    const response = createResponse();
+
+    await contactHandler({
+        method: "POST",
+        body: { name: "Dave", email: "dave@example.com", message: "Hello" }
+    }, response);
+
+    assert.equal(response.statusCode, 502);
+    assert.deepEqual(JSON.parse(response.body), {
+        success: false,
+        saved: false,
+        code: "CONTACT_WRITE_MESSAGE_ROW",
+        message: "Your message could not be saved. Reference: CONTACT_WRITE_MESSAGE_ROW."
     });
 });
 

@@ -206,6 +206,34 @@ test("analytics reset fails safely when the analytics spreadsheet is not configu
     assert.throws(() => appsScript.resetAnalyticsData(), /ANALYTICS_SHEET_ID is not configured/);
 });
 
+test("contact save failures return a safe stage reference without exposing submitted fields", () => {
+    const appsScript = loadAppsScript({
+        PropertiesService: {
+            getScriptProperties: () => ({
+                getProperty: (name) => name === "MESSAGES_SHEET_ID" ? "messages-sheet" : null
+            })
+        },
+        SpreadsheetApp: {
+            openById: () => ({
+                getSheetByName: () => ({ appendRow() { throw new Error("private spreadsheet details"); } })
+            })
+        },
+        Session: { getScriptTimeZone: () => "UTC" },
+        Utilities: { formatDate: () => "21 Dec 2026, 18:00 UTC" }
+    });
+
+    const response = JSON.parse(appsScript.saveContactMessage({
+        name: "Private Name",
+        email: "private@example.com",
+        message: "Private message"
+    }).text);
+
+    assert.equal(response.saved, false);
+    assert.equal(response.code, "CONTACT_WRITE_MESSAGE_ROW");
+    assert.match(response.message, /CONTACT_WRITE_MESSAGE_ROW/);
+    assert.doesNotMatch(JSON.stringify(response), /private|example\.com/i);
+});
+
 test("dashboard passkey records and one-time challenges require the admin token", () => {
     const storedProperties = new Map([["ANALYTICS_ADMIN_TOKEN", "a".repeat(64)]]);
     const properties = {

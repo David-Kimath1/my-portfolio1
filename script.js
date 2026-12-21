@@ -362,7 +362,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
 
                     if (!response.ok || result.saved !== true) {
-                        throw new Error("The contact service could not save the message.");
+                        throw new Error(
+                            typeof result.message === "string" && result.message.length <= 240
+                                ? result.message
+                                : "The contact service could not save the message."
+                        );
                     }
 
                     window.trackPortfolioEvent?.("trackContactSubmission");
@@ -396,7 +400,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
 
                     console.error("Contact form submission failed:", error);
-                    formMessage.textContent = "We couldn't confirm that your message was saved. Please try again or email me directly.";
+                    formMessage.textContent = error.message && !error.message.includes("Failed to fetch")
+                        ? `${error.message} Please try again or email me directly.`
+                        : "We couldn't confirm that your message was saved. Please try again or email me directly.";
                     formMessage.setAttribute("data-state", "error");
                 })
                 .finally(() => {

@@ -410,6 +410,10 @@ function getOrCreateSheet(key, name) {
 }
 
 function saveContactMessage(data) {
+  let failureStage = "OPEN_SPREADSHEET";
+  let messageSaved = false;
+  let notificationAccepted = false;
+  let confirmationAccepted = false;
   try {
     const name = typeof data.name === "string" ? data.name.trim() : "";
     const email = typeof data.email === "string" ? data.email.trim() : "";
@@ -428,6 +432,7 @@ function saveContactMessage(data) {
       return output({ success: false, saved: false, message: "Invalid form information." }, "json");
     }
 
+    failureStage = "OPEN_MESSAGES_SHEET";
     const ss = getOrCreateSheet("MESSAGES_SHEET_ID", "Portfolio Messages");
     let sheet = ss.getSheetByName("Messages");
 
@@ -436,6 +441,7 @@ function saveContactMessage(data) {
       sheet.appendRow(["Timestamp", "Name", "Email", "Message", "Status"]);
     }
 
+    failureStage = "PREPARE_MESSAGE";
     const submittedAt = new Date();
     const timestamp = submittedAt.toISOString();
     const formattedDate = Utilities.formatDate(
@@ -444,9 +450,12 @@ function saveContactMessage(data) {
       "d MMM yyyy, HH:mm z"
     );
 
+    failureStage = "WRITE_MESSAGE_ROW";
     sheet.appendRow([timestamp, name, email, message, "pending"]);
+    messageSaved = true;
     console.log("Message saved:", timestamp);
 
+    failureStage = "PREPARE_NOTIFICATION";
     const safeSubjectName = name.replace(/[\r\n]/g, " ");
     const escapedName = escapeHtml(name);
     const escapedEmail = escapeHtml(email);
@@ -467,7 +476,6 @@ function saveContactMessage(data) {
       "Portfolio contact notification"
     );
 
-    let notificationAccepted = false;
     try {
       MailApp.sendEmail({
         to: "mubichidavidkimathi@gmail.com",
@@ -488,7 +496,6 @@ function saveContactMessage(data) {
       console.error("Portfolio notification email failed:", emailError);
     }
 
-    let confirmationAccepted = false;
     try {
       MailApp.sendEmail({
         to: email,
@@ -514,11 +521,23 @@ function saveContactMessage(data) {
       confirmationAccepted: confirmationAccepted
     }, "json");
   } catch (error) {
-    console.error("saveContactMessage error:", error);
+    console.error("saveContactMessage error at " + failureStage + ":", error);
+    if (messageSaved) {
+      return output({
+        success: true,
+        saved: true,
+        notificationAccepted: notificationAccepted,
+        confirmationAccepted: confirmationAccepted,
+        warning: "The message was saved, but email handling did not complete."
+      }, "json");
+    }
+
+    const code = "CONTACT_" + failureStage;
     return output({
       success: false,
       saved: false,
-      message: "Unable to save the message."
+      code: code,
+      message: "The message was not saved. Reference: " + code + "."
     }, "json");
   }
 }

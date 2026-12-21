@@ -98,8 +98,18 @@ module.exports = async function contactHandler(req, res) {
         }
 
         if (!upstreamResponse.ok || result?.saved !== true) {
-            console.error("Apps Script did not save the contact message.");
-            return respond(res, 502, { success: false, saved: false, message: "Your message could not be saved." });
+            const code = typeof result?.code === "string" && /^CONTACT_[A-Z_]{1,60}$/.test(result.code)
+                ? result.code
+                : result?.error === "Unauthorized."
+                    ? "CONTACT_UNAUTHORIZED"
+                    : "CONTACT_UPSTREAM_REJECTED";
+            console.error("Apps Script did not save the contact message:", code);
+            return respond(res, 502, {
+                success: false,
+                saved: false,
+                code,
+                message: `Your message could not be saved. Reference: ${code}.`
+            });
         }
 
         return respond(res, 200, {
@@ -112,6 +122,11 @@ module.exports = async function contactHandler(req, res) {
         });
     } catch (error) {
         console.error("Contact request to Apps Script failed:", error?.message || "Unknown error");
-        return respond(res, 502, { success: false, message: "The contact service is temporarily unavailable." });
+        return respond(res, 502, {
+            success: false,
+            saved: false,
+            code: "CONTACT_UPSTREAM_UNAVAILABLE",
+            message: "The contact service is temporarily unavailable. Reference: CONTACT_UPSTREAM_UNAVAILABLE."
+        });
     }
 };
